@@ -7,8 +7,6 @@ procedures stay the same.
 > Based on [Stop Writing Data Quality Scripts, Start Writing Metadata](https://cloudyard.in/2026/11/stop-writing-data-quality-scripts-start-writing-metadata/)
 > by Sachin Mittal, with fixes for error handling, SQL safety and NULL results (see [What we changed](#what-we-changed-from-the-article)).
 
-![Metadata-driven DQ](linkedin/metadata-driven-dq.gif)
-
 ## The problem
 
 ```sql
@@ -59,7 +57,6 @@ DMF_METADATA (rules) ──read by──> APPLY_PENDING_DMFS ──attaches DMFs
 |---|---|
 | [`01_setup_and_run.sql`](01_setup_and_run.sql) | Full walkthrough, Steps 1–7, with comments on every statement |
 | [`99_cleanup.sql`](99_cleanup.sql) | Detaches the DMFs and drops everything, including `DMF_DB` |
-| [`linkedin/`](linkedin/) | Post text and visuals |
 
 ## Quick start
 
