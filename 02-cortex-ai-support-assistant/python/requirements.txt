@@ -1,0 +1,10 @@
+# Lesson 5
+pypdf
+beautifulsoup4
+# Lesson 9
+requests
+langchain-core
+langchain-anthropic
+# Lesson 19 (app on your own computer)
+streamlit
+snowflake-snowpark-python

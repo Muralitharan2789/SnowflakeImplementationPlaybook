@@ -1,0 +1,90 @@
+models:
+  orchestration: auto
+orchestration:
+  tool_not_accessible: accept
+  budget:
+    seconds: 90
+    tokens: 60000
+instructions:
+  orchestration: "One specific order: use look_up_order first. For its return window, then use check_return_window with the values from look_up_order. Policies, error codes, cleaning, shipping and warranty rules: use search_help_docs. Totals, trends and rankings over many orders: use shop_analytics. If the user asks you to remember something, use save_note. Use read_notes only if the user refers to earlier wishes. If no tool has the answer, say that you do not know."
+  response: "Answer in three sentences at most. For facts from documents, name the document. Never show tool names or JSON."
+  sample_questions:
+    - question: "Can O-5001 be returned, and what does it cost if the box is open?"
+    - question: "Which product brings the most revenue?"
+tools:
+  - tool_spec:
+      type: generic
+      name: look_up_order
+      description: "Returns product, category, status, order date and delivery date of ONE order. Use it whenever the user gives an order number. Not for totals."
+      input_schema:
+        type: object
+        properties:
+          order_number:
+            type: string
+            description: "Order number, for example O-5001"
+        required: [order_number]
+  - tool_spec:
+      type: generic
+      name: check_return_window
+      description: "Counts the days since delivery and says if a return is still possible. Needs values from look_up_order. Never guess them."
+      input_schema:
+        type: object
+        properties:
+          delivered_date:
+            type: string
+            description: "Delivery date as YYYY-MM-DD, from look_up_order"
+          category:
+            type: string
+            description: "Product category, from look_up_order"
+        required: [delivered_date, category]
+  - tool_spec:
+      type: cortex_search
+      name: search_help_docs
+      description: "Searches BrewNest's returns policy, warranty card and help articles: error codes, descaling, shipping, fees, refunds."
+  - tool_spec:
+      type: cortex_analyst_text_to_sql
+      name: shop_analytics
+      description: "Calculates numbers over many orders: revenue, order counts, return rate, by product, category, state or date. Not for one single order."
+  - tool_spec:
+      type: generic
+      name: save_note
+      description: "Saves one short fact that the user asked you to remember. Never save passwords, addresses or payment data."
+      input_schema:
+        type: object
+        properties:
+          note:
+            type: string
+            description: "The fact in one sentence"
+        required: [note]
+  - tool_spec:
+      type: generic
+      name: read_notes
+      description: "Reads the facts this user asked you to remember in earlier conversations."
+      input_schema:
+        type: object
+        properties: {}
+tool_resources:
+  look_up_order:
+    type: function
+    identifier: BREWNEST_DB.AGENTS.LOOK_UP_ORDER
+    execution_environment: {type: warehouse, warehouse: BREWNEST_WH}
+  check_return_window:
+    type: function
+    identifier: BREWNEST_DB.AGENTS.CHECK_RETURN_WINDOW
+    execution_environment: {type: warehouse, warehouse: BREWNEST_WH}
+  search_help_docs:
+    search_service: BREWNEST_DB.RAG.HELP_SEARCH
+    max_results: 4
+    title_column: TITLE
+    id_column: CHUNK_ID
+  shop_analytics:
+    semantic_view: BREWNEST_DB.APP.SHOP_ANALYTICS
+    execution_environment: {type: warehouse, warehouse: BREWNEST_WH}
+  save_note:
+    type: procedure
+    identifier: BREWNEST_DB.AGENTS.SAVE_NOTE
+    execution_environment: {type: warehouse, warehouse: BREWNEST_WH}
+  read_notes:
+    type: function
+    identifier: BREWNEST_DB.AGENTS.READ_NOTES
+    execution_environment: {type: warehouse, warehouse: BREWNEST_WH}
