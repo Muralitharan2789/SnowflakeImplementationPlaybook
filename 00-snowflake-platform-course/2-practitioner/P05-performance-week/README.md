@@ -47,10 +47,16 @@ measures both. You finish with the rule for when each one wins. Every pair goes 
 
 ## Start here
 
+How the files in each lesson fit together: [HOW_TO_USE.md](../../HOW_TO_USE.md). Each lab is also a notebook
+(`01_lab.ipynb`).
+
 1. Finish Foundations, or fast-forward it. This week needs only Foundations, so you can start it straight away.
 2. Run [00_week_setup.sql](00-week-setup/00_week_setup.sql) once (10-15 min).
 3. **Skip route:** take each lesson's Skip Test (in its 00_PLAN.md) at the start of the day. If you pass, run that
-   lesson's `90_fast_forward.sql` and still fill in its worksheet. **P05f, the clinic, cannot be skipped:** it is the test.
+   lesson's `90_fast_forward.sql` if it has one (only P05a and P05d do: they build helpers later lessons need; P05b,
+   P05c and P05e have nothing to carry forward), and still fill in its worksheet. After a fast-forward, the lesson's
+   `03_prove.sql` shows FAIL for the measurements you skipped; that's expected. **P05f, the clinic, cannot be
+   skipped:** it is the test.
 
 ## Toolkit (created by the setup)
 

@@ -13,7 +13,9 @@ USE SCHEMA FINCORE_RAW.PERF_LAB;
 /* =====================================================================================================
    SECTION 0: The existing approach: "move it to a bigger warehouse"
    -----------------------------------------------------------------------------------------------------
-   Run the slow branch report (Q1) on XS, then on MEDIUM. MEDIUM costs 4 credits/hour, XS costs 1.
+   Run the slow branch report (Q1) on XS, then on MEDIUM. MEDIUM costs 4 credits/hour, XS costs 1 (Gen1 standard
+   rates, used in the DECODE below; if FC_PERF_WH is Gen2, check "resource_constraint" in SHOW WAREHOUSES and use
+   the Gen2 rates. MEDIUM is still 4x XS either way).
    Cost per run = elapsed_seconds / 3600 * credits_per_hour.
    ===================================================================================================== */
 CALL FINCORE_ADMIN.OPS.MEASURE_QUERY('P05B_Q1_BEFORE', $$

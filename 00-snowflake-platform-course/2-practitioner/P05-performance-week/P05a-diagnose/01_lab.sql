@@ -63,9 +63,10 @@ SELECT QUERY_ID, QUERY_TAG, WAREHOUSE_SIZE,
        ROUND(EXECUTION_TIME / 1000, 1)                       AS EXEC_S,
        LEFT(QUERY_TEXT, 80)                                  AS QUERY_START
 FROM TABLE(FINCORE_ADMIN.INFORMATION_SCHEMA.QUERY_HISTORY_BY_WAREHOUSE(
-       WAREHOUSE_NAME => 'FC_PERF_WH', RESULT_LIMIT => 10000))
-WHERE START_TIME > DATEADD('hour', -24, CURRENT_TIMESTAMP())
-  AND QUERY_TYPE = 'SELECT'
+       WAREHOUSE_NAME       => 'FC_PERF_WH',
+       END_TIME_RANGE_START => DATEADD('hour', -24, CURRENT_TIMESTAMP()),   -- in the function: faster than filtering after
+       RESULT_LIMIT         => 10000))
+WHERE QUERY_TYPE = 'SELECT'
 ORDER BY TOTAL_ELAPSED_TIME DESC
 LIMIT 10;
 
@@ -75,6 +76,9 @@ LIMIT 10;
 --   GB_SPILL_LOCAL, GB_SPILL_REMOTE
 --   QUEUED_S         (overload + provisioning + repair queue time, in seconds)
 --   COMPILE_S
+--   Watch out: this INFORMATION_SCHEMA function has no partition or spill columns. Get those by joining
+--   SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY on QUERY_ID (up to ~45 min delay) or per query from
+--   GET_QUERY_OPERATOR_STATS (what DIAGNOSE does in section 5).
 
 
 
@@ -200,16 +204,19 @@ BEGIN
       SELECT QUERY_ID, WAREHOUSE_SIZE,
              TOTAL_ELAPSED_TIME / 1000                                                      AS ELAPSED_S,
              (QUEUED_OVERLOAD_TIME + QUEUED_PROVISIONING_TIME + QUEUED_REPAIR_TIME) / 1000   AS QUEUED_S,
-             COMPILATION_TIME / 1000                                                        AS COMPILE_S,
-             PARTITIONS_SCANNED, PARTITIONS_TOTAL,
-             BYTES_SPILLED_TO_LOCAL_STORAGE  / POWER(1024, 3)                               AS GB_SPILL_LOCAL,
-             BYTES_SPILLED_TO_REMOTE_STORAGE / POWER(1024, 3)                               AS GB_SPILL_REMOTE
-      FROM TABLE(FINCORE_ADMIN.INFORMATION_SCHEMA.QUERY_HISTORY(
-             END_TIME_RANGE_START => DATEADD('day', -7, CURRENT_TIMESTAMP()), RESULT_LIMIT => 10000))
+             COMPILATION_TIME / 1000                                                        AS COMPILE_S
+      FROM TABLE(FINCORE_ADMIN.INFORMATION_SCHEMA.QUERY_HISTORY(     -- -6 days: -7 is rejected as "more than 7 days ago"
+             END_TIME_RANGE_START => DATEADD('day', -6, CURRENT_TIMESTAMP()), RESULT_LIMIT => 10000))
       WHERE QUERY_ID = :QID
     ),
     o AS (SELECT OPERATOR_TYPE, OPERATOR_STATISTICS, EXECUTION_TIME_BREAKDOWN
           FROM TABLE(GET_QUERY_OPERATOR_STATS(:QID))),
+    -- Partitions and spill are not in the INFORMATION_SCHEMA history function: take them from the profile
+    s AS (SELECT SUM(OPERATOR_STATISTICS:pruning:partitions_scanned::NUMBER)                  AS PARTITIONS_SCANNED,
+                 SUM(OPERATOR_STATISTICS:pruning:partitions_total::NUMBER)                    AS PARTITIONS_TOTAL,
+                 COALESCE(SUM(OPERATOR_STATISTICS:spilling:bytes_spilled_local_storage::NUMBER), 0)  / POWER(1024, 3) AS GB_SPILL_LOCAL,
+                 COALESCE(SUM(OPERATOR_STATISTICS:spilling:bytes_spilled_remote_storage::NUMBER), 0) / POWER(1024, 3) AS GB_SPILL_REMOTE
+          FROM o),
     j AS (SELECT MAX(OPERATOR_STATISTICS:output_rows::NUMBER
                      / NULLIF(OPERATOR_STATISTICS:input_rows::NUMBER, 0))                   AS JOIN_EXPLOSION
           FROM o WHERE OPERATOR_TYPE = 'Join'),
@@ -217,9 +224,10 @@ BEGIN
                  ROUND(100 * EXECUTION_TIME_BREAKDOWN:overall_percentage::FLOAT, 0) || '%)' AS TOP_OPERATOR
           FROM o
           QUALIFY ROW_NUMBER() OVER (ORDER BY EXECUTION_TIME_BREAKDOWN:overall_percentage::FLOAT DESC NULLS LAST) = 1),
-    m AS (SELECT h.*, ROUND(100 * h.PARTITIONS_SCANNED / NULLIF(h.PARTITIONS_TOTAL, 0), 2) AS PCT_SCANNED,
+    m AS (SELECT h.*, s.PARTITIONS_SCANNED, s.PARTITIONS_TOTAL, s.GB_SPILL_LOCAL, s.GB_SPILL_REMOTE,
+                 ROUND(100 * s.PARTITIONS_SCANNED / NULLIF(s.PARTITIONS_TOTAL, 0), 2) AS PCT_SCANNED,
                  j.JOIN_EXPLOSION, t.TOP_OPERATOR
-          FROM h CROSS JOIN j LEFT JOIN t ON TRUE)
+          FROM h CROSS JOIN s CROSS JOIN j LEFT JOIN t ON TRUE)
     SELECT QUERY_ID, WAREHOUSE_SIZE, ROUND(ELAPSED_S, 1), ROUND(QUEUED_S, 1), ROUND(COMPILE_S, 1),
            PCT_SCANNED, PARTITIONS_TOTAL, ROUND(GB_SPILL_LOCAL, 2), ROUND(GB_SPILL_REMOTE, 2),
            ROUND(JOIN_EXPLOSION, 1), TOP_OPERATOR,

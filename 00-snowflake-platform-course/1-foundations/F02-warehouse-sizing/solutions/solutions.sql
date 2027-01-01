@@ -5,14 +5,26 @@ USE ROLE SYSADMIN;
 USE WAREHOUSE FC_ADMIN_WH;
 
 -- ===== YOUR TURN 1 =====
+-- The real-time INFORMATION_SCHEMA functions have no spill columns. Spill comes from ACCOUNT_USAGE
+-- (ACCOUNTADMIN or a SNOWFLAKE database role; up to ~45 min delay) or per query from GET_QUERY_OPERATOR_STATS.
+-- Credit rates: 1/2/4/8 per hour are the Gen1 STANDARD rates. This account's warehouses are Gen2
+-- (check "resource_constraint" in SHOW WAREHOUSES); replace them with the Gen2 rates from the current
+-- Snowflake credit consumption table. The doubling per size step is the same either way.
 SELECT QUERY_TAG, WAREHOUSE_SIZE,
        ROUND(TOTAL_ELAPSED_TIME / 1000, 1)                        AS ELAPSED_S,
-       ROUND(BYTES_SPILLED_TO_LOCAL_STORAGE  / POWER(1024, 3), 2) AS GB_SPILL_LOCAL,
-       ROUND(BYTES_SPILLED_TO_REMOTE_STORAGE / POWER(1024, 3), 2) AS GB_SPILL_REMOTE,
        CASE WAREHOUSE_SIZE WHEN 'X-Small' THEN 1 WHEN 'Small' THEN 2 WHEN 'Medium' THEN 4 WHEN 'Large' THEN 8 END AS CREDITS_PER_HOUR,
        ROUND(TOTAL_ELAPSED_TIME / 1000 / 3600 * CREDITS_PER_HOUR, 5) AS EST_CREDITS
 FROM TABLE(FINCORE_ADMIN.INFORMATION_SCHEMA.QUERY_HISTORY_BY_SESSION(RESULT_LIMIT => 1000))
 WHERE QUERY_TAG LIKE 'F02_SIZE_%' AND QUERY_TYPE = 'SELECT'
+ORDER BY START_TIME;
+
+-- Spill per run (run as ACCOUNTADMIN; the runs may take up to ~45 min to appear)
+SELECT QUERY_TAG, WAREHOUSE_SIZE,
+       ROUND(BYTES_SPILLED_TO_LOCAL_STORAGE  / POWER(1024, 3), 2) AS GB_SPILL_LOCAL,
+       ROUND(BYTES_SPILLED_TO_REMOTE_STORAGE / POWER(1024, 3), 2) AS GB_SPILL_REMOTE
+FROM SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY
+WHERE QUERY_TAG LIKE 'F02_SIZE_%' AND QUERY_TYPE = 'SELECT'
+  AND START_TIME >= DATEADD('day', -1, CURRENT_TIMESTAMP())
 ORDER BY START_TIME;
 -- Ignoring the 60 s minimum is fair for a warehouse that is already running other work: the minimum
 -- applies per resume, not per query. For a warehouse that wakes up just for this query, use GREATEST(ELAPSED_S, 60).
@@ -26,11 +38,17 @@ ORDER BY START_TIME;
 -- and users wait far less. Extra cost comes from clusters staying up idle until they're shut down.
 
 -- ===== Break/fix: why it's slow =====
-SELECT QUERY_TAG, ROUND(TOTAL_ELAPSED_TIME/1000,1) AS ELAPSED_S,
-       ROUND(BYTES_SPILLED_TO_LOCAL_STORAGE/POWER(1024,3),2)  AS GB_SPILL_LOCAL,
-       ROUND(BYTES_SPILLED_TO_REMOTE_STORAGE/POWER(1024,3),2) AS GB_SPILL_REMOTE
+SELECT QUERY_ID, QUERY_TAG, ROUND(TOTAL_ELAPSED_TIME/1000,1) AS ELAPSED_S
 FROM TABLE(FINCORE_ADMIN.INFORMATION_SCHEMA.QUERY_HISTORY_BY_SESSION(RESULT_LIMIT => 1000))
 WHERE QUERY_TAG LIKE 'F02_BF_%' ORDER BY START_TIME;
+
+-- Spill and the most expensive operator, from the Query Profile of the F02_BF_WINDOW CTAS (paste its QUERY_ID)
+SELECT OPERATOR_TYPE,
+       ROUND(100 * EXECUTION_TIME_BREAKDOWN:overall_percentage::FLOAT, 1)                               AS PCT_OF_TIME,
+       ROUND(OPERATOR_STATISTICS:spilling:bytes_spilled_local_storage::NUMBER  / POWER(1024,3), 2) AS GB_SPILL_LOCAL,
+       ROUND(OPERATOR_STATISTICS:spilling:bytes_spilled_remote_storage::NUMBER / POWER(1024,3), 2) AS GB_SPILL_REMOTE
+FROM TABLE(GET_QUERY_OPERATOR_STATS('<F02_BF_WINDOW query id>'))
+ORDER BY PCT_OF_TIME DESC NULLS LAST;
 -- Query Profile: the WindowFunction / Sort operator dominates. ROW_NUMBER over PARTITION BY needs every
 -- account's rows sorted: 100M rows through a sort, which runs out of memory on XS and spills.
 
@@ -71,10 +89,16 @@ Q2. ALTER WAREHOUSE <wh> SET MIN_CLUSTER_COUNT = 1 MAX_CLUSTER_COUNT = 4 SCALING
     The 4 s query is not slow; it's queuing. STANDARD starts a new cluster as soon as queries queue (best for
     user-facing BI). ECONOMY starts one only when there's enough load to keep it busy about 6 minutes
     (saves credits, users queue more). Sizing up wouldn't fix queuing as well.
-Q3. SELECT WAREHOUSE_SIZE, TOTAL_ELAPSED_TIME/1000 AS ELAPSED_S, QUEUED_OVERLOAD_TIME/1000 AS QUEUED_S,
+Q3. Spill is only in ACCOUNT_USAGE (the INFORMATION_SCHEMA functions don't have it; ~45 min delay):
+    SELECT WAREHOUSE_SIZE, TOTAL_ELAPSED_TIME/1000 AS ELAPSED_S,
+           (QUEUED_OVERLOAD_TIME + QUEUED_PROVISIONING_TIME + QUEUED_REPAIR_TIME)/1000 AS QUEUED_S,
            BYTES_SPILLED_TO_LOCAL_STORAGE/POWER(1024,3) AS GB_LOCAL, BYTES_SPILLED_TO_REMOTE_STORAGE/POWER(1024,3) AS GB_REMOTE
-    FROM TABLE(INFORMATION_SCHEMA.QUERY_HISTORY_BY_SESSION()) ORDER BY START_TIME DESC LIMIT 20;
-Q4. Queries every 2 minutes with AUTO_SUSPEND = 600: the warehouse never suspends, so ~1 credit (a full
+    FROM SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY
+    WHERE USER_NAME = CURRENT_USER() AND START_TIME >= DATEADD('day', -7, CURRENT_TIMESTAMP())
+    ORDER BY START_TIME DESC LIMIT 20;
+    (Real-time alternative without spill: TABLE(INFORMATION_SCHEMA.QUERY_HISTORY_BY_USER(...)).)
+Q4. (Gen1 rates shown: 1 credit/hour for XS. Use the Gen2 rate for a Gen2 warehouse; the reasoning is the same.)
+    Queries every 2 minutes with AUTO_SUSPEND = 600: the warehouse never suspends, so ~1 credit (a full
     XS hour) for 150 s of real work. With AUTO_SUSPEND = 60 it suspends ~60 s after each 5 s query, then
     resumes for the next (each resume bills at least 60 s): about 30 × 65 s ≈ 33 min, ~0.55 credits. The
     trade-off: suspending drops the warehouse's local cache (F05).

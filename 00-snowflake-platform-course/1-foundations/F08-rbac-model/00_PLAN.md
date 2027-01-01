@@ -28,10 +28,10 @@
 4. Which system role creates roles, which grants privileges, and why shouldn't you do either as ACCOUNTADMIN?
 5. What does a managed access schema change, and who can grant on objects inside it?
 
-Pass = all correct, then run `90_fast_forward.sql` (and create the service user, step 6 below). Answers: `solutions/`.
+Pass = all correct, then run `90_fast_forward.sql` (it includes the ownership repair and the break/fix end state), and create the service user (step 6 below) or `03_prove.sql` C5 fails. Answers: `solutions/`.
 
 ## Steps
-1. [ ] Read the role design at the top of `01_lab.sql`.
+1. [ ] Read the role design at the top of `01_lab.sql`, then run its **Step 0** ownership check (SYSADMIN must own the FINCORE_* databases and schemas).
 2. [ ] Sections 1-2: create roles (USERADMIN) and build the hierarchy (SECURITYADMIN).
 3. [ ] Section 3: warehouse access roles.
 4. [ ] Section 4: layer access roles. RAW is written out for you; `YOUR TURN 1` turns it into a loop for all layers.

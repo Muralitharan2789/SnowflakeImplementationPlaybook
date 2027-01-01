@@ -5,6 +5,9 @@ behaves, and repair what breaks. Each lesson starts with a ticket, like real wor
 
 ## Learning path
 
+**New here?** Read [HOW_TO_USE.md](HOW_TO_USE.md) first (5 minutes): what each file in a lesson folder is for, the
+two routes through a lesson, and how to run the Python scripts.
+
 | Stage | What you do | Time | Start |
 |---|---|---|---|
 | **1 · Foundations** | Platform setup, warehouse sizing, pruning, recovery, caching, file loading, JSON, access control | About 20 h | [Foundations](1-foundations/README.md) |

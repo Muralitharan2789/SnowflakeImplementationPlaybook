@@ -16,6 +16,26 @@
 
 
 /* =====================================================================================================
+   STEP 0: SYSADMIN must own the FinCore databases and schemas
+   -----------------------------------------------------------------------------------------------------
+   Section 5 (YOUR TURN 2) and 02_break_fix.sql run as SYSADMIN and need to own the schemas. Check the
+   "owner" column first. If any FINCORE_* database says ACCOUNTADMIN (because F01 ran as ACCOUNTADMIN),
+   run the GRANTs below once. If all say SYSADMIN, skip them.
+   ===================================================================================================== */
+SHOW DATABASES LIKE 'FINCORE%';
+
+-- USE ROLE ACCOUNTADMIN;
+-- GRANT OWNERSHIP ON DATABASE FINCORE_RAW       TO ROLE SYSADMIN COPY CURRENT GRANTS;
+-- GRANT OWNERSHIP ON DATABASE FINCORE_CORE      TO ROLE SYSADMIN COPY CURRENT GRANTS;
+-- GRANT OWNERSHIP ON DATABASE FINCORE_ANALYTICS TO ROLE SYSADMIN COPY CURRENT GRANTS;
+-- GRANT OWNERSHIP ON DATABASE FINCORE_ADMIN     TO ROLE SYSADMIN COPY CURRENT GRANTS;
+-- GRANT OWNERSHIP ON ALL SCHEMAS IN DATABASE FINCORE_RAW       TO ROLE SYSADMIN COPY CURRENT GRANTS;
+-- GRANT OWNERSHIP ON ALL SCHEMAS IN DATABASE FINCORE_CORE      TO ROLE SYSADMIN COPY CURRENT GRANTS;
+-- GRANT OWNERSHIP ON ALL SCHEMAS IN DATABASE FINCORE_ANALYTICS TO ROLE SYSADMIN COPY CURRENT GRANTS;
+-- GRANT OWNERSHIP ON ALL SCHEMAS IN DATABASE FINCORE_ADMIN     TO ROLE SYSADMIN COPY CURRENT GRANTS;
+
+
+/* =====================================================================================================
    SECTION 1: Create roles (USERADMIN creates roles and users)
    ===================================================================================================== */
 USE ROLE USERADMIN;

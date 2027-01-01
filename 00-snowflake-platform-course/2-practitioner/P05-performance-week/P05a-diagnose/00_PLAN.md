@@ -18,7 +18,7 @@
 
 ## Skip Test (25 minutes, no docs, no AI)
 1. Write a query that returns your 10 longest queries of the last 24 hours on one warehouse, with % partitions
-   scanned, GB spilled to remote storage and seconds queued.
+   scanned, GB spilled to remote storage and seconds queued. (Know which history source has which columns.)
 2. The same dashboard query runs 2,000 times a day with different dates in the WHERE clause. Which column lets you
    group those runs as one pattern?
 3. A Query Profile shows: TableScan 2% of the time, 4,100 of 4,200 partitions; Join 85% of the time, output rows 900M

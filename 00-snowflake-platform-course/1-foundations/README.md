@@ -20,6 +20,9 @@ you your personal route for the week.
 | F08 | [F08-rbac-model](F08-rbac-model/) | Set up access for analysts, engineers, auditors and a service user | 4 | F01-F07 |
 
 ## The 6 steps in every lesson
+Full guide, with what each file is for: [../HOW_TO_USE.md](../HOW_TO_USE.md). Each lab is also available as a
+notebook (`01_lab.ipynb`): same content, use either one.
+
 The file numbers follow these steps. Skip `90_fast_forward.sql` unless you passed the Skip Test. F06 and F07 also have a
 `00_source_drop.sql` to run before the lab. In F01, run `01b_seed_source.sql` after section 3 of the lab.
 

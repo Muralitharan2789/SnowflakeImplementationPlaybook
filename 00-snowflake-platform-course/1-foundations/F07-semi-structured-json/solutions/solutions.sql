@@ -69,7 +69,8 @@ CREATE OR REPLACE VIEW FINCORE_CORE.CARDS.CARD_EVENTS AS
 WITH base AS (
   SELECT V, _SOURCE_FILE,
          CASE WHEN TYPEOF(V:event_ts) IN ('INTEGER', 'DECIMAL')
-              THEN TO_TIMESTAMP_TZ(V:event_ts::NUMBER, 3)            -- scale 3 = milliseconds
+              THEN CONVERT_TIMEZONE('UTC', TO_TIMESTAMP_TZ(V:event_ts::NUMBER, 3))  -- scale 3 = milliseconds;
+                                                                     -- UTC so EVENT_DATE doesn't depend on the session time zone
               ELSE TRY_TO_TIMESTAMP_TZ(V:event_ts::STRING)
          END AS EVENT_TS
   FROM FINCORE_RAW.CARDS.CARD_EVENTS_RAW

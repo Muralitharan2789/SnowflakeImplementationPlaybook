@@ -26,12 +26,7 @@ ALTER WAREHOUSE FC_TRANSFORM_WH UNSET COMMENT;
 -- Your query here (hint: SHOW WAREHOUSES LIKE 'FC_%'; then SELECT ... FROM TABLE(RESULT_SCAN(LAST_QUERY_ID())) ).
 -- Watch out: in SHOW output, "auto_suspend" is NULL or 0 when it never suspends, and "resource_monitor"
 -- is the STRING 'null' when none is set.
-USE ROLE ACCOUNTADMIN;
-SELECT WAREHOUSE_NAME, ROUND(SUM(CREDITS_USED), 3) AS CREDITS
-FROM SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY
-WHERE START_TIME >= DATEADD(day, -1, CURRENT_DATE())
-  AND START_TIME <  CURRENT_DATE()
-GROUP BY 1 ORDER BY 2 DESC LIMIT 5;
+-- (The credits-per-warehouse query that was here is Skip Test Q2; it's in solutions/solutions.sql.)
 
 
 

@@ -1,6 +1,6 @@
 /* =====================================================================================================
    F03 · 03_prove.sql : every row must say PASS
-   (If you fast-forwarded instead of doing the break/fix, the "backfill applied" check will FAIL. That's expected.)
+   (Works after the full lab + break/fix, and after 90_fast_forward.sql, which includes the backfill.)
    ===================================================================================================== */
 USE ROLE SYSADMIN;
 USE WAREHOUSE FC_TRANSFORM_WH;

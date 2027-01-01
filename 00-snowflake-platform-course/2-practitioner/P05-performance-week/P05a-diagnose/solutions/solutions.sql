@@ -19,22 +19,30 @@ USE WAREHOUSE FC_PERF_WH;
 */
 
 -- ===== YOUR TURN 1 =====
-SELECT QUERY_ID, QUERY_TAG, WAREHOUSE_SIZE,
-       ROUND(TOTAL_ELAPSED_TIME / 1000, 1)                                                       AS ELAPSED_S,
-       ROUND(EXECUTION_TIME / 1000, 1)                                                           AS EXEC_S,
-       ROUND((QUEUED_OVERLOAD_TIME + QUEUED_PROVISIONING_TIME + QUEUED_REPAIR_TIME) / 1000, 1)   AS QUEUED_S,
-       ROUND(COMPILATION_TIME / 1000, 1)                                                         AS COMPILE_S,
-       ROUND(100 * PARTITIONS_SCANNED / NULLIF(PARTITIONS_TOTAL, 0), 1)                          AS PCT_SCANNED,
-       ROUND(BYTES_SCANNED / POWER(1024, 3), 2)                                                  AS GB_SCANNED,
-       ROUND(BYTES_SPILLED_TO_LOCAL_STORAGE  / POWER(1024, 3), 2)                                AS GB_SPILL_LOCAL,
-       ROUND(BYTES_SPILLED_TO_REMOTE_STORAGE / POWER(1024, 3), 2)                                AS GB_SPILL_REMOTE,
-       LEFT(QUERY_TEXT, 80)                                                                      AS QUERY_START
+-- The INFORMATION_SCHEMA history functions have no partition or spill columns. Real time with
+-- QUEUED_S / COMPILE_S / GB_SCANNED, then PCT_SCANNED and spill from ACCOUNT_USAGE (joined on QUERY_ID;
+-- needs ACCOUNTADMIN or SNOWFLAKE.GOVERNANCE_VIEWER; up to ~45 min delay, so recent queries show NULLs).
+SELECT h.QUERY_ID, h.QUERY_TAG, h.WAREHOUSE_SIZE,
+       ROUND(h.TOTAL_ELAPSED_TIME / 1000, 1)                                                           AS ELAPSED_S,
+       ROUND(h.EXECUTION_TIME / 1000, 1)                                                               AS EXEC_S,
+       ROUND((h.QUEUED_OVERLOAD_TIME + h.QUEUED_PROVISIONING_TIME + h.QUEUED_REPAIR_TIME) / 1000, 1)   AS QUEUED_S,
+       ROUND(h.COMPILATION_TIME / 1000, 1)                                                             AS COMPILE_S,
+       ROUND(100 * au.PARTITIONS_SCANNED / NULLIF(au.PARTITIONS_TOTAL, 0), 1)                          AS PCT_SCANNED,
+       ROUND(h.BYTES_SCANNED / POWER(1024, 3), 2)                                                      AS GB_SCANNED,
+       ROUND(au.BYTES_SPILLED_TO_LOCAL_STORAGE  / POWER(1024, 3), 2)                                   AS GB_SPILL_LOCAL,
+       ROUND(au.BYTES_SPILLED_TO_REMOTE_STORAGE / POWER(1024, 3), 2)                                   AS GB_SPILL_REMOTE,
+       LEFT(h.QUERY_TEXT, 80)                                                                          AS QUERY_START
 FROM TABLE(FINCORE_ADMIN.INFORMATION_SCHEMA.QUERY_HISTORY_BY_WAREHOUSE(
-       WAREHOUSE_NAME => 'FC_PERF_WH', RESULT_LIMIT => 10000))
-WHERE START_TIME > DATEADD('hour', -24, CURRENT_TIMESTAMP())
-  AND QUERY_TYPE = 'SELECT'
-ORDER BY TOTAL_ELAPSED_TIME DESC
+       WAREHOUSE_NAME       => 'FC_PERF_WH',
+       END_TIME_RANGE_START => DATEADD('hour', -24, CURRENT_TIMESTAMP()),
+       RESULT_LIMIT         => 10000)) h
+LEFT JOIN SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY au
+  ON au.QUERY_ID = h.QUERY_ID AND au.START_TIME >= DATEADD('hour', -25, CURRENT_TIMESTAMP())
+WHERE h.QUERY_TYPE = 'SELECT'
+ORDER BY h.TOTAL_ELAPSED_TIME DESC
 LIMIT 10;
+-- Per-query alternative with no delay: FINCORE_ADMIN.OPS.DIAGNOSE('<query_id>') reads partitions and spill
+-- from GET_QUERY_OPERATOR_STATS (section 5).
 
 -- ===== YOUR TURN 2 =====
 -- Add to the SELECT list:   ROUND(SUM(COALESCE(a.CREDITS_ATTRIBUTED_COMPUTE, 0)), 3) AS CREDITS

@@ -56,7 +56,7 @@ ALTER WAREHOUSE FC_PERF_WH SET WAREHOUSE_SIZE = 'XSMALL';
 CALL FINCORE_ADMIN.OPS.MEASURE_QUERY('P05C_SORTED_QD_REPAIRED',
   $$SELECT COUNT(*), SUM(AMOUNT) FROM FINCORE_RAW.PERF_LAB.TXN_2024_SORTED WHERE TXN_DATE = '2024-06-15'$$);
 /* Cost comparison for the ADR:
-   Existing (sorted rewrite): MEDIUM for ~60-120 s = 4 credits/h x ~0.03 h = ~0.07-0.13 credits per repair,
+   Existing (sorted rewrite): MEDIUM for ~60-120 s = 4 credits/h (Gen1 rate; use the Gen2 rate if FC_PERF_WH is Gen2) x ~0.03 h = ~0.07-0.13 credits per repair,
      on your warehouse, under your resource monitor, but someone must schedule it and it rewrites everything.
    Alternate (automatic clustering): reads AUTOMATIC_CLUSTERING_HISTORY. Often a similar or higher credit number
      for the first full clustering of random data, lower for small regular repairs, and zero operations effort.

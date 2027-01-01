@@ -65,7 +65,7 @@ Fill in the worksheets from the solutions' sample numbers.
   have limits: queries time out quickly, and they suit simpler query shapes.
   VERIFY availability, syntax and pricing in your region.
 - **Hybrid tables** (Unistore) are for single-row reads **and writes** with row locking and indexes, such as an
-  app that updates statuses. They aren't for analytics. VERIFY Azure availability.
+  app that updates statuses. They aren't for analytics. VERIFY availability in your region (this account: AWS ap-northeast-1).
 
 ## Stretch goals
 - Scale factor curve: run the QAS query at factors 1, 2, 4 and 8. Where does the gain stop paying?

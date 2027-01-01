@@ -2,6 +2,8 @@
    Foundations full cleanup: removes EVERYTHING the FinCore playbook created.
    Run this only if you are stopping the course. The Practitioner stage builds on all of it.
    It also covers Performance week, in case you skipped 99_cleanup_week.sql.
+   If a DROP fails with "Insufficient privileges", that object was created as ACCOUNTADMIN (see F01 section 2):
+   run that line again after USE ROLE ACCOUNTADMIN.
    ===================================================================================================== */
 USE ROLE SYSADMIN;
 DROP DATABASE IF EXISTS FINCORE_RAW_DEV;
@@ -18,7 +20,8 @@ DROP WAREHOUSE IF EXISTS FC_TEST_XS;
 DROP WAREHOUSE IF EXISTS FC_TEST_S;
 DROP WAREHOUSE IF EXISTS FC_TEST_M;
 DROP WAREHOUSE IF EXISTS FC_SEED_WH;
-DROP WAREHOUSE IF EXISTS FC_TEST_XS_G;        -- F02, optional Gen2 test
+DROP WAREHOUSE IF EXISTS FC_TEST_XS_G1;       -- F02, optional Gen1 comparison
+DROP WAREHOUSE IF EXISTS FC_TEST_XS_G2;       -- F02, older versions of section 4
 DROP WAREHOUSE IF EXISTS FC_ADHOC_WH;         -- F01 break/fix
 DROP WAREHOUSE IF EXISTS FC_REPORTS_WH;       -- F01 break/fix
 DROP WAREHOUSE IF EXISTS FC_PERF_WH;          -- Performance week

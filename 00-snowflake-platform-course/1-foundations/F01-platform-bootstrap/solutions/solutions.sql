@@ -45,7 +45,14 @@ WHERE START_TIME >= DATEADD(day, -1, CURRENT_DATE())
   AND START_TIME <  CURRENT_DATE()
 GROUP BY 1 ORDER BY 2 DESC LIMIT 5;
 
--- ===== Skip Test Q4 and break/fix query =====
+-- ===== Skip Test Q4 =====
+-- Auto-suspend over 5 minutes (or never suspends), or no resource monitor
+SHOW WAREHOUSES;
+SELECT "name", "auto_suspend", "resource_monitor"
+FROM TABLE(RESULT_SCAN(LAST_QUERY_ID()))
+WHERE COALESCE("auto_suspend", 0) = 0 OR "auto_suspend" > 300 OR "resource_monitor" = 'null';
+
+-- ===== Break/fix query (the daily warehouse standards check) =====
 SHOW WAREHOUSES LIKE 'FC_%';
 -- Pattern: build an array of broken rules per warehouse (NULLs dropped), then FLATTEN to one row per rule.
 SELECT w."name" AS WAREHOUSE, f.VALUE::STRING AS RULE_BROKEN

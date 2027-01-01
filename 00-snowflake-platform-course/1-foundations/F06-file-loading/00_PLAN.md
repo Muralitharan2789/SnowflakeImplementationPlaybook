@@ -43,7 +43,7 @@ Pass = all 4 working, then run `90_fast_forward.sql`. Answers: `solutions/`.
 - **Load metadata is kept for 64 days.** COPY skips files it has already loaded. `FORCE = TRUE` re-loads them and creates duplicates. Use it only when you know zero rows from that file got in.
 - **`VALIDATION_MODE` and `VALIDATE()` don't support COPY statements that transform data.** That's why customers use a plain COPY and the lineage columns come in the JSON load.
 - **Files of 100-250 MB compressed load fastest in parallel.** One huge file uses one thread; thousands of tiny files add overhead.
-- **Internal stage today, Azure Blob in P01.** The COPY is the same; only the stage definition changes.
+- **Internal stage today, an external S3 stage (via a storage integration) in P01.** This account runs on AWS. The COPY is the same; only the stage definition changes.
 
 ## Stretch goals
 - Load customers with `MATCH_BY_COLUMN_NAME` and `INCLUDE_METADATA` (file format with `PARSE_HEADER = TRUE`) so you get lineage columns without a transform.

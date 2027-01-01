@@ -38,7 +38,8 @@ SET QAS_QID = (SELECT QUERY_ID FROM FINCORE_ADMIN.OPS.PERF_EVIDENCE
                WHERE LABEL = 'P05E_QAS_OFF' ORDER BY RUN_AT DESC LIMIT 1);
 SELECT PARSE_JSON(SYSTEM$ESTIMATE_QUERY_ACCELERATION($QAS_QID)) AS ESTIMATE;
 -- Read: status (eligible / ineligible), originalQueryTime, upperLimitScaleFactor, estimatedQueryTimes per factor.
--- If it says ineligible, write down the reason in the lesson worksheet: that IS a result. Then skip to A5.
+-- If it says ineligible, write down the reason in the lesson worksheet: that IS a result. Still do A4:
+-- enabling QAS on an ineligible query does nothing (and costs nothing), and A5 / 03_prove.sql need P05E_QAS_ON.
 
 -- Account-wide: which queries in the last week would have benefited most? (ACCOUNT_USAGE delay applies)
 SELECT QUERY_ID, WAREHOUSE_NAME, WAREHOUSE_SIZE, ROUND(ELIGIBLE_QUERY_ACCELERATION_TIME, 1) AS ELIGIBLE_S,
@@ -70,7 +71,8 @@ FROM TABLE(FINCORE_ADMIN.INFORMATION_SCHEMA.QUERY_ACCELERATION_HISTORY(
 -- A5 same result in all three?
 CALL FINCORE_ADMIN.OPS.PERF_COMPARE('P05E_QAS_OFF', 'P05E_QAS_ON');
 CALL FINCORE_ADMIN.OPS.PERF_COMPARE('P05E_QAS_OFF', 'P05E_QAS_MEDIUM');
--- Cost per run: XS + QAS credits vs MEDIUM (4 credits/h x elapsed). Write both in the matrix.
+-- Cost per run: XS + QAS credits vs MEDIUM (credits/h x elapsed). 4 credits/h is the Gen1 MEDIUM rate; if
+-- FC_PERF_WH is Gen2 (SHOW WAREHOUSES, "resource_constraint"), use the Gen2 rate. Write both in the matrix.
 
 
 /* =====================================================================================================
@@ -108,7 +110,8 @@ $$);
 CALL FINCORE_ADMIN.OPS.PERF_COMPARE('P05E_TILE_BASE', 'P05E_TILE_MV');
 
 -- B3 the requirement changes: the same tile BY REGION (transactions -> accounts -> branches).
---    Run this. It is SUPPOSED to fail: materialized views can't contain joins.
+--    Run this ON ITS OWN. It is SUPPOSED to fail: materialized views can't contain joins. (If you run the
+--    whole file at once it stops here; carry on from the next statement.)
 CREATE OR REPLACE MATERIALIZED VIEW FINCORE_RAW.PERF_LAB.MV_DAILY_REGION_CHANNEL AS
 SELECT t.TXN_DATE, b.REGION, t.CHANNEL, COUNT(*) AS TXNS, SUM(t.AMOUNT) AS AMT
 FROM FINCORE_RAW.PERF_LAB.TXN_2025 t
@@ -218,7 +221,9 @@ SELECT QUERY_TAG, WAREHOUSE_NAME, COUNT(*) AS QUERIES,
        ROUND(AVG(QUEUED_OVERLOAD_TIME)) AS AVG_QUEUED_MS,
        MAX(CLUSTER_NUMBER) AS CLUSTERS_USED
 FROM TABLE(FINCORE_ADMIN.INFORMATION_SCHEMA.QUERY_HISTORY_BY_USER(
-       USER_NAME => CURRENT_USER(), RESULT_LIMIT => 10000))
+       USER_NAME            => CURRENT_USER(),
+       END_TIME_RANGE_START => DATEADD('hour', -6, CURRENT_TIMESTAMP()),   -- widen if you ran the tests earlier
+       RESULT_LIMIT         => 10000))
 WHERE QUERY_TAG IN ('P05E_LOAD_STD', 'P05E_LOAD_INT') AND EXECUTION_STATUS = 'SUCCESS'
 GROUP BY QUERY_TAG, WAREHOUSE_NAME;
 -- YOUR TURN 4: add credits per hour for each warehouse type (from WAREHOUSE_METERING_HISTORY or the docs) to

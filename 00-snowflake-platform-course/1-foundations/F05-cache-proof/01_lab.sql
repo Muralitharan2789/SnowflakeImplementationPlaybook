@@ -61,6 +61,7 @@ INSERT INTO FINCORE_ADMIN.OPS.F05_EVIDENCE (TEST, QUERY_ID) SELECT 'RESULT_2', L
 --   C. INSERT one row into F05_TXN_2025, then the original query again
 --   D. The original query plus:  WHERE TXN_TS <= CURRENT_TIMESTAMP()
 --   E. The original query plus:  WHERE TXN_DATE <= CURRENT_DATE()     (run it twice)
+--   After test B, switch back with USE ROLE SYSADMIN before continuing (the rest of the lab runs as SYSADMIN).
 
 
 

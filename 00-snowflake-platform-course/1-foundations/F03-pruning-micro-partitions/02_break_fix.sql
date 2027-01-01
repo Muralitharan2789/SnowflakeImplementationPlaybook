@@ -19,6 +19,8 @@ CALL FINCORE_ADMIN.OPS.MEASURE_PRUNING(
   $$SELECT SUM(AMOUNT) FROM FINCORE_RAW.CORE_BANKING.TRANSACTIONS WHERE TXN_DATE = '2025-06-15'$$);
 
 -- ------------------------------ the backfill: don't change, just run ------------------------------
+-- Run it ONCE. Re-running adds another ~20M rows. To undo a second run:
+--   DELETE FROM FINCORE_RAW.CORE_BANKING.TRANSACTIONS WHERE TXN_ID >= 1000000000000;  then run the INSERT once.
 INSERT INTO FINCORE_RAW.CORE_BANKING.TRANSACTIONS
 SELECT TXN_ID + 1000000000000 AS TXN_ID,           -- new ids, no clash with existing rows
        ACCOUNT_ID, TXN_TS, TXN_DATE, TXN_TYPE, CHANNEL, AMOUNT, CURRENCY, MERCHANT_CATEGORY

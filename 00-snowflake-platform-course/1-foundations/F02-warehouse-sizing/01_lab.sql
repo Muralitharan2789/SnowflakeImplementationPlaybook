@@ -22,15 +22,20 @@ USE ROLE SYSADMIN;
    SECTION 2: Same query, three sizes
    -----------------------------------------------------------------------------------------------------
    NOTE: Each size up doubles the compute nodes and the credit rate (XS=1, S=2, M=4, L=8 credits/hour
-   for standard warehouses). The test: does the runtime halve each time you double?
+   for Gen1 standard warehouses; this account's warehouses are Gen2, check the credit consumption table
+   for their rate). The test: does the runtime halve each time you double?
    ===================================================================================================== */
 ALTER SESSION SET USE_CACHED_RESULT = FALSE;     -- every run must really execute
 
 -- The heavy query: monthly spend by region and channel over 100M transactions (3 tables).
--- Run it once per warehouse. Change only the two lines marked >>>.
+-- Run it once per warehouse: the warehouse and the F02_SIZE_* tag must match (03_prove.sql checks the tags).
+--   Run 1: USE WAREHOUSE FC_TEST_XS;  ALTER SESSION SET QUERY_TAG = 'F02_SIZE_XS';
+--   Run 2: USE WAREHOUSE FC_TEST_S;   ALTER SESSION SET QUERY_TAG = 'F02_SIZE_S';
+--   Run 3: USE WAREHOUSE FC_TEST_M;   ALTER SESSION SET QUERY_TAG = 'F02_SIZE_M';
+-- Change only the two lines marked >>> between runs (or use 01_lab.ipynb, which has one cell per size).
 
-USE WAREHOUSE FC_TEST_M;                         -- >>> then FC_TEST_S, then FC_TEST_M , FC_TEST_XS
-ALTER SESSION SET QUERY_TAG = 'FC_TEST_M';      -- >>> then F02_SIZE_S, then F02_SIZE_M , FC_TEST_XS
+USE WAREHOUSE FC_TEST_XS;                        -- >>>
+ALTER SESSION SET QUERY_TAG = 'F02_SIZE_XS';     -- >>>
 
 SELECT b.REGION,
        t.CHANNEL,
@@ -61,11 +66,11 @@ SELECT QUERY_TAG,
 FROM TABLE(FINCORE_ADMIN.INFORMATION_SCHEMA.QUERY_HISTORY_BY_SESSION(RESULT_LIMIT => 1000))
 WHERE QUERY_TAG LIKE 'F02_SIZE_%'
   AND QUERY_TYPE = 'SELECT'
-ORDER BY START_TIME;  
+ORDER BY START_TIME;
 
-Select * from FINCORE_ADMIN.INFORMATION_SCHEMA.QUERY_HISTORY_BY_SESSION;
-
-
+-- Spill per run. The INFORMATION_SCHEMA history functions above have no spill columns, so spill comes from
+-- ACCOUNT_USAGE (needs ACCOUNTADMIN here; the runs can take up to ~45 min to appear).
+USE ROLE ACCOUNTADMIN;
 SELECT QUERY_TAG, WAREHOUSE_SIZE,
        ROUND(TOTAL_ELAPSED_TIME / 1000, 1)                        AS ELAPSED_S,
        ROUND(BYTES_SCANNED / POWER(1024, 3), 2)                   AS GB_SCANNED,
@@ -75,6 +80,7 @@ FROM SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY
 WHERE QUERY_TAG LIKE 'F02_SIZE_%' AND QUERY_TYPE = 'SELECT'
   AND START_TIME >= DATEADD(day, -1, CURRENT_TIMESTAMP())
 ORDER BY START_TIME;
+USE ROLE SYSADMIN;
 
 -- Write your answer in the lesson worksheet: which size would you run this on nightly, and which for an analyst who wants it in under 10 s?
 
@@ -87,14 +93,18 @@ ORDER BY START_TIME;
    them quickly; ECONOMY waits until there's enough work to keep a new cluster busy about 6 minutes).
    ===================================================================================================== */
 
--- 3a. Force a single cluster, then run from your terminal:
+-- FC_BI_WH is owned by ACCOUNTADMIN in this course setup, so 3a/3b alter it as ACCOUNTADMIN.
+-- 3a. Force a single cluster, then run from your terminal (from the folder that contains 00-snowflake-platform-course):
 --     python 00-snowflake-platform-course/1-foundations/F02-warehouse-sizing/concurrency_test.py --connection fincore --n 16 --tag F02_CONC_1C
+USE ROLE ACCOUNTADMIN;
 ALTER WAREHOUSE FC_BI_WH SET MAX_CLUSTER_COUNT = 1;
 
 -- 3b. When it finishes, allow 3 clusters and run again with --tag F02_CONC_3C
 ALTER WAREHOUSE FC_BI_WH SET MAX_CLUSTER_COUNT = 3 SCALING_POLICY = 'STANDARD';
+USE ROLE SYSADMIN;
 
 -- 3c. Compare. QUERY_HISTORY (not _BY_SESSION) because the queries ran in the Python session.
+--     The time range keeps the lookup fast; widen it if you ran the test more than 6 hours ago.
 SELECT QUERY_TAG,
        COUNT(*)                                        AS QUERIES,
        MAX(CLUSTER_NUMBER)                             AS CLUSTERS_USED,
@@ -102,7 +112,8 @@ SELECT QUERY_TAG,
        ROUND(MAX(QUEUED_OVERLOAD_TIME) / 1000, 1)      AS MAX_QUEUED_S,
        ROUND(AVG(EXECUTION_TIME) / 1000, 1)            AS AVG_EXEC_S,
        DATEDIFF(second, MIN(START_TIME), MAX(END_TIME)) AS WALL_CLOCK_S
-FROM TABLE(FINCORE_ADMIN.INFORMATION_SCHEMA.QUERY_HISTORY(RESULT_LIMIT => 10000))
+FROM TABLE(FINCORE_ADMIN.INFORMATION_SCHEMA.QUERY_HISTORY(
+       END_TIME_RANGE_START => DATEADD('hour', -6, CURRENT_TIMESTAMP()), RESULT_LIMIT => 10000))
 WHERE QUERY_TAG IN ('F02_CONC_1C', 'F02_CONC_3C')
   AND QUERY_TYPE = 'SELECT'
 GROUP BY 1 ORDER BY 1;
@@ -113,15 +124,16 @@ GROUP BY 1 ORDER BY 1;
 
 
 /* =====================================================================================================
-   SECTION 4 (optional): Gen2 standard warehouse  -- VERIFY: availability and syntax for your Azure region
+   SECTION 4 (optional): Gen1 vs Gen2  -- VERIFY: Gen1 availability in your region (this account: AWS ap-northeast-1)
    -----------------------------------------------------------------------------------------------------
-   Gen2 warehouses run on newer hardware with a different credit rate. Check the current Snowflake
-   credit consumption table before deciding they're "cheaper": measure.
+   The FC_ warehouses in this account are already Gen2 (RESOURCE_CONSTRAINT = STANDARD_GEN_2), so the
+   comparison is against a Gen1 X-Small. The two generations have different credit rates: compare
+   estimated credits too, not just runtime. Check the current Snowflake credit consumption table.
    ===================================================================================================== */
--- CREATE WAREHOUSE IF NOT EXISTS FC_TEST_XS_G2
---   WAREHOUSE_SIZE = 'XSMALL' RESOURCE_CONSTRAINT = 'STANDARD_GEN_2'
---   AUTO_SUSPEND = 60 AUTO_RESUME = TRUE INITIALLY_SUSPENDED = TRUE COMMENT = 'F02 Gen2 test (temporary)';
--- Re-run the section 2 query with QUERY_TAG = 'F02_SIZE_XS_G2' and compare ELAPSED_S.
+-- CREATE WAREHOUSE IF NOT EXISTS FC_TEST_XS_G1
+--   WAREHOUSE_SIZE = 'XSMALL' RESOURCE_CONSTRAINT = 'STANDARD_GEN_1'
+--   AUTO_SUSPEND = 60 AUTO_RESUME = TRUE INITIALLY_SUSPENDED = TRUE COMMENT = 'F02 Gen1 test (temporary)';
+-- Re-run the section 2 query on it with QUERY_TAG = 'F02_SIZE_XS_G1' and compare ELAPSED_S with F02_SIZE_XS.
 
 ALTER SESSION UNSET USE_CACHED_RESULT;
 -- Next: 02_break_fix.sql

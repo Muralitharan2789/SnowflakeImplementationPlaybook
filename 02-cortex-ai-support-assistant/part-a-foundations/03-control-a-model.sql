@@ -25,6 +25,8 @@ $$) AS STRONG_PROMPT;
    STEP 2: SHOW EXAMPLES (FEW-SHOT)
    When a rule is hard to describe, show two or three examples.
    ------------------------------------------------------------------------------------- */
+--SELECT * FROM BREWNEST_DB.APP.TICKETS;
+
 SELECT TICKET_ID, BODY,
        AI_COMPLETE('claude-haiku-4-5', $$Give each support message a priority: P1, P2 or P3. Return only the label.
 

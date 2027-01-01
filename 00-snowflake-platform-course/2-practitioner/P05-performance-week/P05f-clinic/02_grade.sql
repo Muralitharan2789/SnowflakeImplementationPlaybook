@@ -32,13 +32,20 @@ BEGIN
     qs    := r.SLOW_SQL;
     qf    := r.FIX_SQL;
     cause := UPPER(COALESCE(r.CAUSE, ''));
-    IF (qf IS NOT NULL AND TRIM(qf) <> '' AND cause <> 'NONE') THEN
+    -- Skip unfilled placeholders ('<...>'); a fix that errors scores 0 instead of stopping the whole grading run.
+    IF (qf IS NOT NULL AND TRIM(qf) <> '' AND cause <> 'NONE'
+        AND LEFT(TRIM(qf), 1) <> '<' AND LEFT(cause, 1) <> '<') THEN
       lb := 'CLINIC_' || cid || '_BEFORE_' || run_id;
       la := 'CLINIC_' || cid || '_AFTER_'  || run_id;
-      CALL FINCORE_ADMIN.OPS.MEASURE_QUERY(:lb, :qs);
-      CALL FINCORE_ADMIN.OPS.MEASURE_QUERY(:la, :qf);
-      CALL FINCORE_ADMIN.OPS.PERF_COMPARE(:lb, :la);
-      INSERT INTO FINCORE_ADMIN.OPS.TMP_CLINIC_RUN VALUES (:cid, :lb, :la);
+      BEGIN
+        CALL FINCORE_ADMIN.OPS.MEASURE_QUERY(:lb, :qs);
+        CALL FINCORE_ADMIN.OPS.MEASURE_QUERY(:la, :qf);
+        CALL FINCORE_ADMIN.OPS.PERF_COMPARE(:lb, :la);
+        INSERT INTO FINCORE_ADMIN.OPS.TMP_CLINIC_RUN VALUES (:cid, :lb, :la);
+      EXCEPTION
+        WHEN OTHER THEN
+          NULL;   -- no PERF_COMPARE_LOG row for this case, so FIX_POINT = 0
+      END;
     END IF;
   END FOR;
 

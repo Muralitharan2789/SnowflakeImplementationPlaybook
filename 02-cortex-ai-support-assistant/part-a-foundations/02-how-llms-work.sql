@@ -32,7 +32,7 @@ FROM (SELECT COLUMN1 AS TEXT_SAMPLE FROM VALUES
 SELECT AI_COMPLETE(
          model            => 'claude-haiku-4-5',
          prompt           => 'Finish this sentence with 5 to 10 words, and return only the ending: The best thing about morning coffee is',
-         model_parameters => {'temperature': 1, 'max_tokens': 40}
+         model_parameters => {'temperature': 0, 'max_tokens': 40}
        ) AS ENDING;
 
 

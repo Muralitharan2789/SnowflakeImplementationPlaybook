@@ -1,5 +1,7 @@
 /* =====================================================================================================
    P05d · 03_prove.sql : every row must say PASS
+   (If you fast-forwarded, only the Search Optimization configuration checks can pass: the L1-L7 measurement and
+    break/fix checks FAIL until you run lab sections 1-4 and 02_break_fix.sql.)
    ===================================================================================================== */
 USE ROLE FR_DATA_ENGINEER;
 USE WAREHOUSE FC_PERF_WH;

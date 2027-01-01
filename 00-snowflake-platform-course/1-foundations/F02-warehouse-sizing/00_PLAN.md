@@ -19,7 +19,7 @@
 3. Write a query showing, for your own last 20 queries: warehouse size, elapsed seconds, queued seconds, and GB spilled locally and remotely.
 4. A warehouse runs 30 queries of 5 seconds each, spread evenly over an hour, with `AUTO_SUSPEND = 600`. Roughly how many credits does an XS burn in that hour, and what would `AUTO_SUSPEND = 60` change?
 
-Pass = all 4 correct (answers in `solutions/`). Then do the lesson worksheet with numbers from the solution's sample run, or run sections 1-4 of the lab for real numbers (40 min).
+Pass = all 4 correct (answers in `solutions/`). Then do the lesson worksheet: run sections 1-4 of the lab for real numbers (40 min). `90_fast_forward.sql` creates the warehouses only; it creates no query history, so `03_prove.sql` will show FAIL for C1-C3 on the fast-forward route. That's expected.
 
 ## Steps
 1. [ ] `01_lab.sql` section 1: create XS/S/M test warehouses.
@@ -27,11 +27,12 @@ Pass = all 4 correct (answers in `solutions/`). Then do the lesson worksheet wit
 3. [ ] Section 3: concurrency test. Set up Python once:
    ```bash
    pip install "snowflake-connector-python>=3.6"
-   # uses the 'fincore' connection from F01's CLI step (~/.snowflake/connections.toml)
+   # uses the 'fincore' connection in ~/.snowflake/connections.toml (see HOW_TO_USE.md, "Python scripts");
+   # run from the folder that contains 00-snowflake-platform-course
    python 00-snowflake-platform-course/1-foundations/F02-warehouse-sizing/concurrency_test.py --connection fincore --n 16 --tag F02_CONC_1C
    ```
    Then switch to 3 clusters and re-run with `--tag F02_CONC_3C`. Fill `YOUR TURN 2`.
-4. [ ] Section 4 (optional, `-- VERIFY`): Gen2 warehouse comparison, if your Azure region supports it.
+4. [ ] Section 4 (optional, `-- VERIFY`): Gen1 vs Gen2 comparison (the FC_ warehouses here are already Gen2).
 5. [ ] `02_break_fix.sql`: the nightly job.
 6. [ ] `03_prove.sql`. All `PASS`.
 7. [ ] Fill in `worksheet/warehouse_sizing_sheet.md`. Then run `99_cleanup.sql`.
