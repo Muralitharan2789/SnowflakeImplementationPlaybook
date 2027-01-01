@@ -86,7 +86,7 @@ SELECT CASE_ID, TITLE, SLOW_SQL FROM FINCORE_ADMIN.OPS.CLINIC_CASES ORDER BY CAS
 /* =====================================================================================================
    SECTION 2: Your answer sheet
    -----------------------------------------------------------------------------------------------------
-   One row per case. CAUSE = one code from PLAN.md. FIX_SQL = your query (no trailing semicolon), or NULL for
+   One row per case. CAUSE = one code from 00_PLAN.md. FIX_SQL = your query (no trailing semicolon), or NULL for
    cause NONE. Re-run this whole section whenever you change an answer (it replaces the sheet).
    ===================================================================================================== */
 CREATE OR REPLACE TABLE FINCORE_ADMIN.OPS.CLINIC_ANSWERS (CASE_ID STRING, CAUSE STRING, FIX_SQL STRING, NOTE STRING);

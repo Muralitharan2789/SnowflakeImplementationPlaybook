@@ -25,7 +25,7 @@ Run `00_source_drop.sql` first, then:
 3. Load the Parquet loans into a table you didn't write DDL for.
 4. Load the accounts JSON into a VARIANT column, adding the source file name and row number.
 
-Pass = all 4 working, then run `00_fast_forward.sql`. Answers: `solutions/`.
+Pass = all 4 working, then run `90_fast_forward.sql`. Answers: `solutions/`.
 
 ## Steps
 1. [ ] Run `00_source_drop.sql` (the simulated source systems deliver their files).

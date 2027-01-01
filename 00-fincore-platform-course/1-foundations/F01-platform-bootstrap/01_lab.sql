@@ -62,7 +62,7 @@ CREATE SCHEMA IF NOT EXISTS FINCORE_RAW.CORE_BANKING;
 CREATE SCHEMA IF NOT EXISTS FINCORE_RAW.CRM;
 CREATE SCHEMA IF NOT EXISTS FINCORE_RAW.CARDS;
 
--- YOUR TURN 2: create the remaining schemas from the acceptance criteria table in PLAN.md
+-- YOUR TURN 2: create the remaining schemas from the acceptance criteria table in 00_PLAN.md
 --   (FINCORE_CORE: BANKING, CARDS; FINCORE_ANALYTICS: REPORTING; FINCORE_ADMIN: OPS).
 
 

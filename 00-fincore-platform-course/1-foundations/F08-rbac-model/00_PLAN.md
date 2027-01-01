@@ -28,7 +28,7 @@
 4. Which system role creates roles, which grants privileges, and why shouldn't you do either as ACCOUNTADMIN?
 5. What does a managed access schema change, and who can grant on objects inside it?
 
-Pass = all correct, then run `00_fast_forward.sql` (and create the service user, step 6 below). Answers: `solutions/`.
+Pass = all correct, then run `90_fast_forward.sql` (and create the service user, step 6 below). Answers: `solutions/`.
 
 ## Steps
 1. [ ] Read the role design at the top of `01_lab.sql`.

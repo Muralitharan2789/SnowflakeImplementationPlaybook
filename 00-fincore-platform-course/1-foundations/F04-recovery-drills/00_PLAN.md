@@ -21,7 +21,7 @@
 3. Write the statement that clones a whole database as it was 2 hours ago. What does the clone cost on day 1?
 4. Transient vs permanent table: what's the difference in Time Travel and Fail-safe, and where would you use transient in FinCore?
 
-Pass = all 4 working, then run `00_fast_forward.sql`. Answers: `solutions/`.
+Pass = all 4 working, then run `90_fast_forward.sql`. Answers: `solutions/`.
 
 ## Steps
 1. [ ] `01_lab.sql` section 1: retention per layer (`YOUR TURN 1`).

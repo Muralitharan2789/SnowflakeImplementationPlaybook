@@ -20,7 +20,7 @@
    (b) `TO_CHAR(TXN_DATE,'YYYY-MM') = '2025-06'` (c) `TXN_TS >= '2025-06-15' AND TXN_TS < '2025-06-16'` (d) `ACCOUNT_ID = 42`
 4. A 2-billion-row table is in random order. Cheaper to sort once: `CLUSTER BY` + automatic clustering, or a sorted CTAS / `INSERT OVERWRITE`? When would you pick the other one?
 
-Pass = all correct, then run `00_fast_forward.sql` (8-12 min). Answers: `solutions/`.
+Pass = all correct, then run `90_fast_forward.sql` (8-12 min). Answers: `solutions/`.
 
 ## Steps
 1. [ ] `01_lab.sql` section 1: copy the source table as-is (random order) and measure a single-day query.

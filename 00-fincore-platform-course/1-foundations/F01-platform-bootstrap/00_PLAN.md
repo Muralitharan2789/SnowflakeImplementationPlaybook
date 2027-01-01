@@ -31,7 +31,7 @@
 3. Write one query that lists every table dropped in the account in the last 7 days. Which schema has to be used, and why not `INFORMATION_SCHEMA`?
 4. Write a query over `SHOW WAREHOUSES` output that lists every warehouse with auto-suspend over 5 minutes or with no resource monitor.
 
-Pass = all 4 work, then run `00_fast_forward.sql` (it seeds the data, which you need anyway). Answers: `solutions/`.
+Pass = all 4 work, then run `90_fast_forward.sql` and `01b_seed_source.sql` (every later lesson needs the data). Answers: `solutions/`.
 
 ## Steps
 1. [ ] Read the header of `01_lab.sql` and run sections 1-3 (warehouses, databases, resource monitor). Fill the `YOUR TURN` gaps.

@@ -11,7 +11,7 @@ behaves, and repair what breaks. Each lesson starts with a ticket, like real wor
 | **2 · Practitioner** | Performance week: diagnose, rewrite, cluster, search, accelerate, then a timed clinic | About 21.5 h | [P05 Performance week](2-practitioner/P05-performance-week/README.md) |
 | **3 · Architect** | How to design a target platform and defend the decisions | About 40 min reading | [A01 Theory](3-architect/A01-target-state-platform/THEORY.md) |
 
-**Know some of this already?** The [Day 1 diagnostic](1-foundations/00-diagnostic/PLAN.md) shows which Foundations
+**Know some of this already?** The [Day 1 diagnostic](1-foundations/00-diagnostic/00_PLAN.md) shows which Foundations
 lessons you can skip.
 
 **The stages build on each other.** Practitioner uses the FinCore databases and roles from Foundations, so keep them.

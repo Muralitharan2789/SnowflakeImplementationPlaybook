@@ -7,7 +7,7 @@ For anyone who maintains or extends this playbook. Learners can start from the [
 ```
 00-fincore-platform-course/          one course, lessons build on each other
    1-foundations/                    F01-F08, with a Day 1 diagnostic
-   2-practitioner/                   P05 Performance week (P05a-P05f)
+   2-practitioner/                   P05 Performance week (00-week-setup, then P05a-P05f)
    3-architect/                      A01 theory chapter
 01-metadata-driven-data-quality/     one project, stands alone
    extension-claude-mcp/             optional, needs the project above it
@@ -27,13 +27,14 @@ For anyone who maintains or extends this playbook. Learners can start from the [
 
 | File | Purpose |
 |---|---|
-| `PLAN.md` | Ticket, acceptance criteria, Skip Test, steps |
-| `00_fast_forward.sql` | Builds the end result for learners who pass the Skip Test. It repeats parts of the lab on purpose |
+| `00_PLAN.md` | Ticket, acceptance criteria, Skip Test, steps |
 | `01_lab.sql` | The guided lab, with `YOUR TURN` gaps |
 | `02_break_fix.sql`, `03_prove.sql` | A fault to find, then a PASS / FAIL check |
+| `90_fast_forward.sql` | Builds the end result for learners who pass the Skip Test. It repeats parts of the lab on purpose |
+| `99_cleanup.sql` | Removes what the lesson created |
 | `solutions/`, `asset/` | Answers, and a worksheet the learner keeps |
 
-Some lessons leave out a file that they do not need.
+Some lessons leave out a file that they do not need. File numbers follow the order of use, so keep that when adding one.
 
 ## Roadmap
 

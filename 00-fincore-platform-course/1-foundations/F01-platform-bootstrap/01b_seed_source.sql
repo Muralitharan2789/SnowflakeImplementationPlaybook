@@ -188,5 +188,5 @@ SELECT 'LOANS', COUNT(*) FROM LOANS                  UNION ALL
 SELECT 'TRANSACTIONS', COUNT(*) FROM TRANSACTIONS;
 
 -- Drop the temporary seed warehouse (it auto-suspends anyway, but leaving it around invites misuse)
-USE WAREHOUSE FC_ADMIN_WH;     -- created in 01_lab.sql section 1 / 00_fast_forward.sql
+USE WAREHOUSE FC_ADMIN_WH;     -- created in 01_lab.sql section 1 / 90_fast_forward.sql
 DROP WAREHOUSE IF EXISTS FC_SEED_WH;

@@ -35,12 +35,12 @@ LIMIT 10;
 -- ===== YOUR TURN 2 =====
 -- Add to the SELECT list:   ROUND(SUM(COALESCE(a.CREDITS_ATTRIBUTED_COMPUTE, 0)), 3) AS CREDITS
 -- Add after FROM:           LEFT JOIN SNOWFLAKE.ACCOUNT_USAGE.QUERY_ATTRIBUTION_HISTORY a ON a.QUERY_ID = q.QUERY_ID
--- Full view: see 00_fast_forward.sql. Then: SELECT * FROM FINCORE_ADMIN.OPS.V_TOP_QUERY_PATTERNS_7D ORDER BY CREDITS DESC LIMIT 10;
+-- Full view: see 90_fast_forward.sql. Then: SELECT * FROM FINCORE_ADMIN.OPS.V_TOP_QUERY_PATTERNS_7D ORDER BY CREDITS DESC LIMIT 10;
 -- Note: attribution excludes idle warehouse time. Idle cost shows up in WAREHOUSE_METERING_HISTORY minus
 -- the attributed sum; that gap is often the cheapest win (auto-suspend, F02).
 
 -- ===== YOUR TURN 3 =====
--- The CASE expression: see 00_fast_forward.sql. Typical W1-W5 verdicts on XS:
+-- The CASE expression: see 90_fast_forward.sql. Typical W1-W5 verdicts on XS:
 --   W1 NO OBVIOUS PROBLEM (tiny, well pruned)          W2 NO PRUNING (string conversion of TXN_DATE)
 --   W3 ROW EXPLOSION (LOANS joined on BRANCH_ID)        W4 LOCAL SPILL or NO OBVIOUS PROBLEM (8M-row window sort)
 --   W5 NO PRUNING (expression join stops runtime pruning; full scan of TXN)

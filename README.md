@@ -11,8 +11,31 @@ they work.
 | Check data automatically and find the bad rows | [01 · Metadata-driven data quality](01-metadata-driven-data-quality/README.md) | SQL, and a first look at stored procedures |
 | Build an AI assistant: RAG, agents, multi-agent, MCP | [02 · AI support assistant with Cortex](02-cortex-ai-support-assistant/README.md) | Basic SQL. No AI knowledge |
 
-**New to Snowflake?** Do them in order: 00 Foundations, then 01, then 02. Each one is complete on its own, with its own
-database and its own cleanup, so you can also take only the one you need.
+These are **three separate courses**. Pick one, finish it, then move to the next. Each has its own database and its own
+cleanup, so you can also take only the one you need.
+
+## Study order
+
+New to Snowflake? Work down this list and tick off each step.
+
+**Course 00 · FinCore platform**
+
+1. [ ] [Foundations F01 to F08](00-fincore-platform-course/1-foundations/README.md), in number order
+2. [ ] [Performance week P05a to P05f](00-fincore-platform-course/2-practitioner/P05-performance-week/README.md), setup first
+3. [ ] [A01 theory](00-fincore-platform-course/3-architect/A01-target-state-platform/THEORY.md), reading only
+4. [ ] [Cleanup](00-fincore-platform-course/README.md#cleanup)
+
+**Course 01 · Data quality**
+
+5. [ ] [The guided project](01-metadata-driven-data-quality/README.md), ACT 0 to ACT 12
+6. [ ] Optional: [the Claude MCP extension](01-metadata-driven-data-quality/extension-claude-mcp/README.md), before you clean up
+
+**Course 02 · AI assistant**
+
+7. [ ] [Lessons 01 to 25](02-cortex-ai-support-assistant/README.md), in number order. Read the `.md`, then run the `.sql` with the same number
+
+**Inside a lesson folder**, work through the numbered files from lowest to highest. Two kinds of file are exceptions:
+`90_fast_forward.sql` is only for people who skip the lesson, and `99_cleanup` is only for when you have finished.
 
 ## What is inside
 

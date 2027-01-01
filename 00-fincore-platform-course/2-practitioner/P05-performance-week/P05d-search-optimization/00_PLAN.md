@@ -39,7 +39,7 @@
 4. How do you see whether the build has finished, and what it cost?
 5. A 1M-row customer table (about 10 micro-partitions) gets email lookups. Would you add Search Optimization?
 
-Pass = all 5 correct (answers in `solutions/`). Then run `00_fast_forward.sql`: the clinic (P05f) uses Search
+Pass = all 5 correct (answers in `solutions/`). Then run `90_fast_forward.sql`: the clinic (P05f) uses Search
 Optimization on `TXN_2025`.
 
 ## Steps

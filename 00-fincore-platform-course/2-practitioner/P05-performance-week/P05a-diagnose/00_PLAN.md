@@ -1,6 +1,6 @@
 # P05a: Diagnose — find the worst queries and read the Query Profile
 
-**Time:** 3 hrs | **Cost:** about 0.5-1 credit | **Depends on:** week setup (`../00_week_setup.sql`)
+**Time:** 3 hrs | **Cost:** about 0.5-1 credit | **Depends on:** week setup (`../00-week-setup/00_week_setup.sql`)
 
 ## Ticket
 > The CFO: "The month-end dashboard takes 4 minutes. The vendor says buy a bigger warehouse. Before anyone
@@ -27,7 +27,7 @@
    Who is right, and why do they differ?
 5. Elapsed 4 min 10 s, of which 3 min 40 s was queued. Write the change you'd make, and say why a bigger size is the wrong fix.
 
-Pass = all 5 correct (answers in `solutions/`). Then run `00_fast_forward.sql` and fill in the asset.
+Pass = all 5 correct (answers in `solutions/`). Then run `90_fast_forward.sql` and fill in the asset.
 
 ## Steps
 1. [ ] `01_lab.sql` section 1: run the 5-query "workload" (about 6-8 min on XS).

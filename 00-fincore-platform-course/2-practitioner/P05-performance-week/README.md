@@ -38,19 +38,19 @@ measures both. You finish with the rule for when each one wins. Every pair goes 
 
 | Day | Lesson | Hours | Folder |
 |---|---|---|---|
-| 1 | Setup + **P05a** Diagnose: find the worst queries and read the Query Profile | 0.5 + 3 | [P05a-diagnose](P05a-diagnose/PLAN.md) |
-| 2 | **P05b** SQL rewrites: 6 slow reports, same XS warehouse | 4 | [P05b-sql-rewrites](P05b-sql-rewrites/PLAN.md) |
-| 3 | **P05c** Clustering keys: start automatic clustering early, check back later | 4 | [P05c-clustering](P05c-clustering/PLAN.md) |
-| 4 | **P05d** Search Optimization: fraud lookups across 33M rows | 4 | [P05d-search-optimization](P05d-search-optimization/PLAN.md) |
-| 5 | **P05e** Accelerate, precompute and serve: QAS, MV vs DT, interactive tables | 4.5 | [P05e-accelerate-precompute-serve](P05e-accelerate-precompute-serve/PLAN.md) |
-| 5 | **P05f** Performance clinic: 10 sealed queries, 90 minutes | 2 | [P05f-clinic](P05f-clinic/PLAN.md) |
+| 1 | Setup + **P05a** Diagnose: find the worst queries and read the Query Profile | 0.5 + 3 | [P05a-diagnose](P05a-diagnose/00_PLAN.md) |
+| 2 | **P05b** SQL rewrites: 6 slow reports, same XS warehouse | 4 | [P05b-sql-rewrites](P05b-sql-rewrites/00_PLAN.md) |
+| 3 | **P05c** Clustering keys: start automatic clustering early, check back later | 4 | [P05c-clustering](P05c-clustering/00_PLAN.md) |
+| 4 | **P05d** Search Optimization: fraud lookups across 33M rows | 4 | [P05d-search-optimization](P05d-search-optimization/00_PLAN.md) |
+| 5 | **P05e** Accelerate, precompute and serve: QAS, MV vs DT, interactive tables | 4.5 | [P05e-accelerate-precompute-serve](P05e-accelerate-precompute-serve/00_PLAN.md) |
+| 5 | **P05f** Performance clinic: 10 sealed queries, 90 minutes | 2 | [P05f-clinic](P05f-clinic/00_PLAN.md) |
 
 ## Start here
 
 1. Finish Foundations, or fast-forward it. This week needs only Foundations, so you can start it straight away.
-2. Run [00_week_setup.sql](00_week_setup.sql) once (10-15 min).
-3. **Skip route:** take each lesson's Skip Test (in its PLAN.md) at the start of the day. If you pass, run that
-   lesson's `00_fast_forward.sql` and still fill in its asset. **P05f, the clinic, cannot be skipped:** it is the test.
+2. Run [00_week_setup.sql](00-week-setup/00_week_setup.sql) once (10-15 min).
+3. **Skip route:** take each lesson's Skip Test (in its 00_PLAN.md) at the start of the day. If you pass, run that
+   lesson's `90_fast_forward.sql` and still fill in its asset. **P05f, the clinic, cannot be skipped:** it is the test.
 
 ## Toolkit (created by the setup)
 

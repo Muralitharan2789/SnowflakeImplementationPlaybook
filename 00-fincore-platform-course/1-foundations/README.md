@@ -3,7 +3,7 @@
 You'll stand up the FinCore Bank platform and learn how Snowflake works inside by measuring it, not by reading about it.
 
 ## Start here: Day 1 diagnostic (about 3 hours)
-Open [00-diagnostic/PLAN.md](00-diagnostic/PLAN.md). It walks you through every Foundations Skip Test in order and gives
+Open [00-diagnostic/00_PLAN.md](00-diagnostic/00_PLAN.md). It walks you through every Foundations Skip Test in order and gives
 you your personal route for the week.
 
 ## Lessons
@@ -20,15 +20,18 @@ you your personal route for the week.
 | F08 | [F08-rbac-model](F08-rbac-model/) | Set up access for analysts, engineers, auditors and a service user | 4 | F01-F07 |
 
 ## The 6 steps in every lesson
-1. **Ticket**: read `PLAN.md`: the task and its acceptance criteria.
-2. **Skip Test**: timed, no docs or AI. Pass all = run `00_fast_forward.sql`, do the asset, move on.
+The file numbers follow these steps. Skip `90_fast_forward.sql` unless you passed the Skip Test. F06 and F07 also have a
+`00_source_drop.sql` to run before the lab. In F01, run `01b_seed_source.sql` after section 3 of the lab.
+
+1. **Ticket**: read `00_PLAN.md`: the task and its acceptance criteria.
+2. **Skip Test**: timed, no docs or AI. Pass all = run `90_fast_forward.sql`, do the asset, move on.
 3. **Build**: run `01_lab.sql` top to bottom. Fill every `-- YOUR TURN` gap.
 4. **Break and fix**: run `02_break_fix.sql`. Something is now wrong. Find and fix it.
 5. **Prove**: run `03_prove.sql`. Every row must say `PASS`.
 6. **Asset**: fill in `asset/*.md`. This is what you reuse with clients.
 
 Stuck for more than 15 minutes on a `YOUR TURN`? Look in `solutions/`, then write down in the Notes section of
-`PLAN.md` what you missed. That note is the real lesson.
+`00_PLAN.md` what you missed. That note is the real lesson.
 
 ## Conventions used by every lab
 

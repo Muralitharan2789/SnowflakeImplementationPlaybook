@@ -1,5 +1,5 @@
 /* =====================================================================================================
-   F01 · 00_fast_forward.sql : builds F01's end state (for people who passed the Skip Test)
+   F01 · 90_fast_forward.sql : builds F01's end state (for people who passed the Skip Test)
    Run this file, THEN run 01b_seed_source.sql. Both are safe to re-run.
    ===================================================================================================== */
 USE ROLE SYSADMIN;

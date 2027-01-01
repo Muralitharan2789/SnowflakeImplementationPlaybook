@@ -15,19 +15,19 @@
 
 ## Run order
 
-| # | Skip Test (in each lesson's PLAN.md) | Limit | Then run (pass or fail) | Passed? |
+| # | Skip Test (in each lesson's 00_PLAN.md) | Limit | Then run (pass or fail) | Passed? |
 |---|---|---|---|---|
-| F01 | Platform DDL, credits query, dropped tables, warehouse standards query | 25 min | `F01/00_fast_forward.sql`, then `F01/01b_seed_source.sql` (3-8 min) | ☐ |
-| F02 | Spilling, concurrency, query-history query, auto-suspend maths | 20 min | `F02/00_fast_forward.sql` | ☐ |
-| F03 | Pruning stats SQL, clustering info, filter predictions, sort strategy | 20 min | `F03/00_fast_forward.sql` (8-12 min) | ☐ |
-| F04 | Restore a bad update, the UNDROP trap, clone at a time, transient vs permanent | 20 min | `F04/00_fast_forward.sql` | ☐ |
+| F01 | Platform DDL, credits query, dropped tables, warehouse standards query | 25 min | `F01/90_fast_forward.sql`, then `F01/01b_seed_source.sql` (3-8 min) | ☐ |
+| F02 | Spilling, concurrency, query-history query, auto-suspend maths | 20 min | `F02/90_fast_forward.sql` | ☐ |
+| F03 | Pruning stats SQL, clustering info, filter predictions, sort strategy | 20 min | `F03/90_fast_forward.sql` (8-12 min) | ☐ |
+| F04 | Restore a bad update, the UNDROP trap, clone at a time, transient vs permanent | 20 min | `F04/90_fast_forward.sql` | ☐ |
 | F05 | The 3 caches, result reuse rules, morning slowness | 15 min | (nothing to run) | ☐ |
-| F06 | Validate, load with rejects, Parquet with no DDL, JSON with lineage | 30 min | `F06/00_source_drop.sql`, then `F06/00_fast_forward.sql` | ☐ |
-| F07 | JSON path discovery, nested + array query, zero-rule events, TRY_ casts | 20 min | `F07/00_source_drop.sql`, the setup block of `F07/02_break_fix.sql`, then `F07/00_fast_forward.sql` | ☐ |
-| F08 | Role design, future grants, precedence, admin roles, managed access | 30 min | `F08/00_fast_forward.sql`, then create the service user (F08 PLAN step 6) | ☐ |
+| F06 | Validate, load with rejects, Parquet with no DDL, JSON with lineage | 30 min | `F06/00_source_drop.sql`, then `F06/90_fast_forward.sql` | ☐ |
+| F07 | JSON path discovery, nested + array query, zero-rule events, TRY_ casts | 20 min | `F07/00_source_drop.sql`, the setup block of `F07/02_break_fix.sql`, then `F07/90_fast_forward.sql` | ☐ |
+| F08 | Role design, future grants, precedence, admin roles, managed access | 30 min | `F08/90_fast_forward.sql`, then create the service user (F08 PLAN step 6) | ☐ |
 
 **After the diagnostic, the F08 role model is in place.** Lessons you then do for real still run as SYSADMIN,
-so tables they create are owned by SYSADMIN. When you finish the week, re-run `F08/00_fast_forward.sql` once to
+so tables they create are owned by SYSADMIN. When you finish the week, re-run `F08/90_fast_forward.sql` once to
 hand everything back to `FR_DATA_ENGINEER`.
 
 For F01 and F06 the Skip Test asks you to build things for real. Run your own SQL first, then the fast-forward on

@@ -24,7 +24,7 @@ Run `00_source_drop.sql`, load the files into a VARIANT table, then:
 3. Count events that have **no** rules, using FLATTEN.
 4. What's the difference between `V:amount.value::NUMBER` and `TRY_TO_NUMBER(V:amount.value::STRING)`, and when does it matter?
 
-Pass = all 4 correct, then run `00_fast_forward.sql`. Answers: `solutions/`.
+Pass = all 4 correct, then run `90_fast_forward.sql`. Answers: `solutions/`.
 
 ## Steps
 1. [ ] Run `00_source_drop.sql`.
