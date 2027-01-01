@@ -1,6 +1,7 @@
 /* =====================================================================================
    CLEANUP FOR 01_setup_and_run.sql
-   Removes everything the demo created. Lesson 01's DMF_DB is not touched.
+   Removes everything the demo created.
+   Did you also build extension-claude-mcp? Run its 99_cleanup.sql FIRST: it has account-level objects.
 
    WHY RUN IT PROMPTLY
      Every monitored table in the demo has a DMF schedule (60 MINUTE, a nightly cron, or TRIGGER_ON_CHANGES).
@@ -93,5 +94,4 @@ DROP DATABASE IF EXISTS DMF_DEMO_DB;
    ------------------------------------------------------------------------------------- */
 SHOW DATABASES LIKE 'DMF_DEMO_DB';
 
--- Your session pointed at DMF_DEMO_DB.DQ; pick another context before running anything else, e.g.:
--- USE SCHEMA DMF_DB.PUBLIC;
+-- Your session pointed at DMF_DEMO_DB.DQ; pick another database before running anything else.

@@ -1,2 +1,9 @@
 # Paid course material: not allowed to be shared
 UdemyCourse/
+
+# Private keys (F08 creates one): never commit
+*.p8
+*.pem
+
+# Local cache written by the Snowflake extension
+.snowflake/

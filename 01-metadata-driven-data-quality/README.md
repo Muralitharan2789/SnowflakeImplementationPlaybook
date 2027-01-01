@@ -1,137 +1,115 @@
-# 01 · Metadata-Driven Data Quality with Snowflake DMFs
+# 01 · Metadata-driven data quality
 
-Manage Snowflake **Data Metric Functions (DMFs)** from a single control table instead of one
-`ALTER TABLE` script per rule. **One row = one data quality rule.** To add a rule, insert a row. The
-procedures stay the same.
+Manage Snowflake **Data Metric Functions (DMFs)** from one control table instead of one script per rule.
+**One row = one rule.** To add a rule, insert a row. The procedures stay the same.
 
-> Based on [Stop Writing Data Quality Scripts, Start Writing Metadata](https://cloudyard.in/2026/11/stop-writing-data-quality-scripts-start-writing-metadata/)
-> by Sachin Mittal, with fixes for error handling, SQL safety and NULL results (see [What we changed](#what-we-changed-from-the-article)).
+| | |
+|---|---|
+| **Level** | Intermediate: you can read SQL joins and have run a stored procedure |
+| **Edition** | Enterprise or higher (needed for DMFs) |
+| **Needs** | The `SNOWFLAKE_SAMPLE_DATA` share, an XS warehouse, and the grants listed in ACT 0 |
+| **Data** | About 9.5 million rows copied from TPC-H SF1 |
 
 ## The problem
 
 ```sql
-ALTER TABLE CUSTOMER ADD DATA METRIC FUNCTION SNOWFLAKE.CORE.NULL_COUNT ON (C_PHONE);
+ALTER TABLE DIM_CUSTOMER ADD DATA METRIC FUNCTION SNOWFLAKE.CORE.NULL_COUNT ON (C_PHONE);
 ```
 
-100 tables × 5 checks = **500 statements** to write and maintain, with no central record of which
-rules exist, which ran, or which failed.
+100 tables × 5 checks = **500 statements** to maintain by hand, with no central record of which rules exist, which
+ran, or which failed.
 
-## Architecture
+## The idea
 
 ```
-DMF_METADATA (rules) ──read by──> APPLY_PENDING_DMFS ──attaches DMFs to──> tables
-        │
-        └────────────read by──> RUN_DMFS_MANUALLY ──writes──> DATA_QUALITY_AUDIT_LOG (every result)
-                                                              DATA_QUALITY_ALERTS    (violations only)
-                                                                      │
-                                                              VW_DQ_LATEST (PASS / ISSUE / NOT_RUN)
+DQ_RULES (one row per rule)
+   |
+   +--> SYNC_DQ_RULES()   attaches or detaches the DMFs, so Snowflake matches the table
+   |
+   +--> RUN_DQ_CHECKS()   asks Snowflake to evaluate every rule now
+            |
+            +--> DQ_RESULTS   every measurement
+            +--> DQ_ALERTS    only what needs action
+            +--> DQ_RUN_LOG   one row per run
+                     |
+                     +--> views: scorecard, trend, open alerts    + DQ_FAILED_ROWS() for the bad rows
 ```
 
-| Layer | Object | Purpose |
+**Start with one check by hand**, so you know what the framework automates. After ACT 1, run:
+
+```sql
+SELECT SNOWFLAKE.CORE.NULL_COUNT(SELECT C_PHONE FROM DMF_DEMO_DB.SALES.DIM_CUSTOMER);   -- 0 = healthy
+```
+
+A DMF returns **one number**. An **expectation** such as `VALUE = 0` decides whether that number is a pass.
+
+## What you will learn
+
+- System, custom, allowed-value, pattern (regex) and referential-integrity checks
+- Native expectations and table schedules, and where to see them in Snowsight
+- Drilling down from a count to the exact failing rows
+- Testing a monitoring system: plant known defects, then prove each one is found with no false alarms
+- Quarantining and repairing data without losing the attached checks
+
+## Walkthrough
+
+Run [01_setup_and_run.sql](01_setup_and_run.sql) from top to bottom, one ACT at a time. Each ACT starts with a box that
+says why it exists and what you should see.
+
+| ACT | What happens | You should see |
 |---|---|---|
-| Configuration | `DMF_METADATA` | One row per rule: table, column, DMF, schedule, args, flags |
-| Attachment | `APPLY_PENDING_DMFS()` | Attaches only pending rules (idempotent) and sets one schedule per table |
-| Execution | `RUN_DMFS_MANUALLY()` | Measures every active, attached rule on demand |
-| Monitoring | `DATA_QUALITY_AUDIT_LOG`, `DATA_QUALITY_ALERTS`, `VW_DQ_LATEST` | Full history, actionable alerts, current status |
+| 0–1 | Sandbox and data | Row counts for 8 tables |
+| 2–4 | Control tables, procedures, views | Everything created, still empty |
+| 5–6 | Register 19 rules, then attach them | `Attached: 19. Detached: 0. Errors: none` |
+| 7 | Baseline on clean data | 19 pass, score 100% |
+| 8–9 | A bad load arrives; run again | 4 pass, 15 issues, score 21.1% |
+| 10 | Add a rule with one `INSERT` | 20 rules, 16 issues |
+| 11 | Quarantine, repair, run again | 20 pass, back to 100% |
+| 12 | Scheduling, alerts and cost in production | Mostly optional statements |
 
-## What you'll learn
+Presenting it? The script header has a 20-minute run sheet.
 
-- Built-in DMFs (`SNOWFLAKE.CORE.NULL_COUNT`, `DUPLICATE_COUNT`, `ACCEPTED_VALUES`) vs custom DMFs
-- Attaching DMFs with `ALTER TABLE ... ADD DATA METRIC FUNCTION ... ON (col)`
-- `DATA_METRIC_SCHEDULE`: one schedule per table, shared by all its DMFs
-- Verifying attachments with `INFORMATION_SCHEMA.DATA_METRIC_FUNCTION_REFERENCES`
-- `SYSTEM$DATA_METRIC_SCAN` for DMFs that take arguments (`ACCEPTED_VALUES`)
-- JavaScript stored procedures with `EXECUTE AS CALLER`, bind variables and identifier validation
-- Designing an audit log (every result) separately from an alerts table (violations only)
+## Design decisions
 
-## Prerequisites
+| A simple version often does this | This lesson does this | Why |
+|---|---|---|
+| Hides errors in an empty `catch` | Stores them in `LAST_ERROR` and retries on the next sync | A rule that was never attached looks like a rule that passes |
+| Treats a missing result as fine | Reports `ERROR`, never `PASS` | Broken monitoring must be visible |
+| Pastes values into SQL text | Checks every name against a strict pattern and binds values | Prevents SQL injection from the rules table |
+| Puts rules and data in one schema | Uses `DQ` for the framework and `SALES` for the data | One governance schema can watch many data schemas |
 
-- Snowflake **Enterprise edition or higher** (required for DMFs)
-- A role that can create a database and alter tables (the lesson was run as `ACCOUNTADMIN`)
-- A warehouse
-- The `SNOWFLAKE_SAMPLE_DATA` share (present in most accounts)
+## Check yourself
 
-## Files
+1. You run `CREATE OR REPLACE TABLE` on a monitored table. What happens to its checks?
+2. `LI_PART_FK` and `LI_SUPPLIER_FK` both pass for a row, but `LI_PARTSUPP_FK` fails. How is that possible?
+3. Why does the baseline run come before the bad load?
 
-| File | What it does |
-|---|---|
-| [`01_setup_and_run.sql`](01_setup_and_run.sql) | Full walkthrough, Steps 1–7, with comments on every statement |
-| [`99_cleanup.sql`](99_cleanup.sql) | Detaches the DMFs and drops everything, including `DMF_DB` |
+<details><summary>Answers</summary>
 
-## Quick start
-
-Run `01_setup_and_run.sql` from top to bottom, one section at a time:
-
-1. **Sandbox**: creates `DMF_DB` and copies 1,000 rows each of `CUSTOMER` and `ORDERS`
-2. **Custom DMFs**: `CHECK_HIGH_ACCTBAL`, `CHECK_NEGATIVE_TOTALPRICE`
-3. **Control table**: registers 4 rules and runs the duplicate `RULE_NAME` guard
-4. **Attach**: `CALL APPLY_PENDING_DMFS();`, then verifies with `DATA_METRIC_FUNCTION_REFERENCES`
-5. **Result tables**: creates the audit log and the alerts table
-6. **Measure**: `CALL RUN_DMFS_MANUALLY();`
-7. **Status**: `SELECT * FROM VW_DQ_LATEST;`
-
-Then add a new rule with **only an INSERT** (Step 7 of the script):
-
-```sql
-INSERT INTO DMF_METADATA (RULE_NAME, TABLE_NAME, COLUMN_NAME, DMF_NAME, DMF_TYPE, DMF_SCHEDULE)
-VALUES ('Name Dupes', 'CUSTOMER', 'C_NAME', 'DUPLICATE_COUNT', 'BUILT-IN', 'USING CRON 0 1 1 1 * UTC');
-CALL APPLY_PENDING_DMFS();
-CALL RUN_DMFS_MANUALLY();
-```
-
-## Results (first run)
-
-| TABLE_NAME | RULE_NAME | METRIC_COUNT | QUALITY_STATUS |
-|---|---|---|---|
-| CUSTOMER | Phone Nulls | 0 | PASS |
-| CUSTOMER | High Acct Balance | 109 | ISSUE |
-| ORDERS | Negative Price | 0 | PASS |
-| CUSTOMER | Valid Segment Code | 0 | PASS |
-
-All 4 rules are logged in the audit log, and only the one rule that found problems appears in the
-alerts table. These counts come from the 1,000-row sample, so your numbers may differ.
-
-## Two execution paths
-
-```sql
--- Path A: direct invocation (custom DMFs and most built-ins)
-SELECT DMF_DB.PUBLIC.CHECK_NEGATIVE_TOTALPRICE(SELECT O_TOTALPRICE FROM DMF_DB.PUBLIC.ORDERS);
-
--- Path B: ACCEPTED_VALUES via data metric scan
-SELECT COUNT(*) FROM TABLE(SYSTEM$DATA_METRIC_SCAN(
-  REF_ENTITY_NAME     => 'DMF_DB.PUBLIC.CUSTOMER',
-  METRIC_NAME         => 'SNOWFLAKE.CORE.ACCEPTED_VALUES',
-  ARGUMENT_NAME       => 'C_MKTSEGMENT',
-  ARGUMENT_EXPRESSION => 'C_MKTSEGMENT IN (''BUILDING'',''FURNITURE'',''AUTOMOBILE'',''HOUSEHOLD'',''MACHINERY'')'));
-```
-
-## What we changed from the article
-
-| Article | This implementation |
-|---|---|
-| Empty `catch (e) {}` hides attach failures | Errors are collected and returned; a failed rule stays `'N'` and is retried |
-| Values pasted into SQL text | `?` binds for values plus regex validation of identifiers |
-| Multi-column `WHERE` with pasted values | `WHERE RULE_NAME = ?`, plus a uniqueness guard query |
-| `NULL` DMF result can pass silently | `NULL` is treated as an error |
-| No current-status view | `VW_DQ_LATEST`: one row per rule, `PASS` / `ISSUE` / `NOT_RUN` |
+1. The new table has no DMFs attached. The next run reports `ERROR` ("Expectation not found"), not a pass. Use
+   `INSERT OVERWRITE` to replace rows and keep the checks.
+2. The part is real and the supplier is real, but that supplier has no contract for that part. Only a check on both
+   columns together can see it.
+3. A check that fires on clean data is noise. The baseline proves the rules are right before you trust an alert.
+</details>
 
 ## Known limitations
 
-- `DMF_DB.PUBLIC` is hardcoded in both procedures.
-- `ACTIVE_FLAG = 'N'` stops measurement but does **not** detach the DMF.
-- `APPLY_PENDING_DMFS` resets `DATA_METRIC_SCHEDULE` on tables that still have pending rules.
-- The yearly cron (`USING CRON 0 1 1 1 * UTC`) is intentional: the framework, not Snowflake's
-  scheduler, drives execution. Use a real cadence in production.
+- The framework location `DMF_DEMO_DB.DQ` is fixed inside the procedures.
+- The expected defect counts are for TPCH_SF1 only.
+- Attached checks run on a schedule and use serverless credits until you clean up.
 
-## Stretch goals
+## Next step
 
-- Wrap `CALL RUN_DMFS_MANUALLY()` in a Snowflake **TASK** to run after each data load
-- Detach the DMF when `ACTIVE_FLAG = 'N'` (`DROP DATA METRIC FUNCTION`)
-- Lesson 02: put a semantic view on `VW_DQ_LATEST` for natural-language status questions
+[Ask Claude about data quality](extension-claude-mcp/README.md): a semantic view, an agent and an MCP server on top of
+this lesson.
 
 ## Cleanup
 
-```sql
--- run 99_cleanup.sql, then confirm:
-SHOW DATABASES LIKE 'DMF_DB';   -- should return nothing
-```
+Did you build the extension? Run [its cleanup](extension-claude-mcp/99_cleanup.sql) first. Then run
+[99_cleanup.sql](99_cleanup.sql), which drops `DMF_DEMO_DB`.
+
+## Credit
+
+Based on [Stop Writing Data Quality Scripts, Start Writing Metadata](https://cloudyard.in/2026/11/stop-writing-data-quality-scripts-start-writing-metadata/)
+by Sachin Mittal.

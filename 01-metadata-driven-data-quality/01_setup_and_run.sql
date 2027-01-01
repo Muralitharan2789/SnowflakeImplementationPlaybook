@@ -1,6 +1,6 @@
 /* =====================================================================================
-   LESSON 02: NATIVE, METADATA-DRIVEN DATA QUALITY IN SNOWFLAKE
-   Builds on Lesson 01 (DMF control table + APPLY/RUN procedures) and takes it to demo scale.
+   METADATA-DRIVEN DATA QUALITY IN SNOWFLAKE
+   Rules are rows in a control table. Two procedures attach them to tables and run them.
 
    WHAT YOU WILL SEE
      - ~9.5 million rows in a sales star schema (TPC-H SF1): 2 facts, 5 dimensions, 1 staging feed.
@@ -34,7 +34,7 @@
    REQUIREMENTS
      - Enterprise edition or higher (DMFs, expectations, REFERENTIAL_INTEGRITY_COUNT).
      - SNOWFLAKE_SAMPLE_DATA share (TPCH_SF1).
-     - A role that can create a database, plus the grants in ACT 0 (Lesson 01 already needed them).
+     - A role that can create a database, plus the grants in ACT 0.
    The defect counts below are calibrated for TPCH_SF1. If you switch to TPCH_SF10, the checks still
    work, but the expected numbers in the defect ledger (ACT 8) will no longer match.
 
@@ -91,7 +91,7 @@
                      mirrors production, where one governance schema watches many data schemas.
    EXPECT   "Statement executed successfully" for each line. Cleanup later is one DROP DATABASE.
    ===================================================================================== */
--- One-time grants (run as ACCOUNTADMIN if your role doesn't have them yet; skip if Lesson 01 worked).
+-- One-time grants (run as ACCOUNTADMIN if your role doesn't have them yet).
 --   EXECUTE DATA METRIC FUNCTION   lets the role's tables run DMFs on Snowflake's serverless compute
 --   SNOWFLAKE.DATA_METRIC_USER     lets the role use the system DMFs in SNOWFLAKE.CORE
 --   DATA_QUALITY_MONITORING_VIEWER lets the role read Snowflake's native DQ results (ACT 12)
@@ -188,7 +188,7 @@ ORDER BY ROW_COUNT DESC;
 
 /* =====================================================================================
    ACT 2: FRAMEWORK TABLES
-   WHY      Lesson 01's idea, grown up: rules are DATA, not code. These tables hold the rules, the
+   WHY      The main idea: rules are DATA, not code. These tables hold the rules, the
             schedule per table, and every result, so there is one central record of what exists,
             what ran, and what failed.
    WHAT     DQ_RULES           the configuration (one row per rule)
@@ -336,9 +336,9 @@ AS 'SELECT COUNT_IF(RECEIPT_DATE < SHIP_DATE) FROM T';
    WHY      These are the only code in the framework, and they never change when rules change.
             Adding, removing or tuning a rule is always an INSERT or UPDATE on DQ_RULES.
    WHAT     SYNC_DQ_RULES       makes Snowflake match the metadata: attaches new rules, detaches
-                                switched-off ones (Lesson 01's APPLY procedure, extended)
+                                switched-off ones
             RUN_DQ_CHECKS       evaluates every attached rule NOW using Snowflake's native expectation
-                                engine and stores the results (Lesson 01's RUN procedure, extended)
+                                engine and stores the results
             DQ_FAILED_ROWS_SQL  writes the query that lists the failing rows for one rule
             DQ_FAILED_ROWS      runs that query and returns the rows as a table
    HOW      Written in JavaScript (except DQ_FAILED_ROWS) because they loop over rows and build SQL
@@ -688,7 +688,7 @@ $$;
    EXPECT   Views are created instantly. They return rows once rules exist and a run has happened.
    ===================================================================================== */
 
--- Current status per rule (keeps Lesson 01's column names, so a semantic view on it still works).
+-- Current status per rule (extension-claude-mcp builds a semantic view on it).
 -- Keyed by RULE_ID, so same-named tables in different schemas no longer collide.
 -- How it works:
 --   * The inner query keeps only the NEWEST result per rule: ROW_NUMBER() numbers each rule's results
