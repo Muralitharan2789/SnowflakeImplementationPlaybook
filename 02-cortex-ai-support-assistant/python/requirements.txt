@@ -1,6 +1,7 @@
 # Lesson 5
 pypdf
 beautifulsoup4
+# optional OCR: pytesseract and pillow, plus the Tesseract program (see 05_read_documents.py)
 # Lesson 9
 requests
 langchain-core

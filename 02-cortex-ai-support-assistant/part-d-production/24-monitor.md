@@ -38,7 +38,10 @@ The two belong together: a bad answer today becomes a test question tomorrow.
 4. **Per-user quota**: a limit for each person. Useful when many people use AI in your account. See
    "Per-user quotas" in the Snowflake documentation.
 
-> **If you know Databricks:** this is the job of *Lakehouse Monitoring* and the *inference tables*.
+> **If you know Databricks:** this is the job of *Lakehouse Monitoring* and the *inference tables*. *AI
+> Gateway* adds request logging, usage tracking and limits to a serving endpoint. Here there is no
+> separate gateway to switch on: every agent request is already recorded (`GET_AI_OBSERVABILITY_EVENTS`,
+> STEP 1), usage is in `ACCOUNT_USAGE` (STEP 4), and limits come from budgets and quotas.
 
 ## Build it
 

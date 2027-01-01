@@ -37,6 +37,11 @@ And if the model never sees it, the model can never repeat it.
 A guardrail that blocks "My machine is **killing** me with this noise" is also a mistake. Test normal
 questions too, and count both: attacks that came through, and customers who were refused for no reason.
 
+That is why a new guardrail starts in **log mode**: it writes down what it would block, and changes
+nothing. Read the log for a while, count the false alarms, and only then switch to blocking. The account
+guardrail in STEP 5B has `mode: LOG` for this. It checks what the **tools** return, so test it with the
+poisoned document from Lesson 20.
+
 ### The tools
 
 | Tool | Protects | Edition |

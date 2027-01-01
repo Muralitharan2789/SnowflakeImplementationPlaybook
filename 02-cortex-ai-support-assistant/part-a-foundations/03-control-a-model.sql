@@ -102,22 +102,25 @@ FROM TICKET_JSON;
 
 /* -------------------------------------------------------------------------------------
    STEP 6: A CHAT WITH HISTORY
-   AI_COMPLETE takes one prompt. The older function COMPLETE also takes a list of messages,
-   so we use it here to see what a chat really is: the full history, sent again every time.
-     system    = rules from you, the builder
-     user      = the customer
-     assistant = earlier answers from the model
+   A model remembers nothing between calls. A "chat" is the full history, sent again every
+   time. AI_COMPLETE takes one prompt, so we write the history into it with a label per role:
+     SYSTEM    = rules from you, the builder
+     USER      = the customer
+     ASSISTANT = earlier answers from the model
+   (The older SNOWFLAKE.CORTEX.COMPLETE took a list of messages. It is a legacy function and
+   new accounts are blocked from using it, so we do not use it in this course. Cortex Agents,
+   Lesson 13, take a real list of messages.)
    ------------------------------------------------------------------------------------- */
--- COMPLETE returns JSON as plain text, so PARSE_JSON is needed before we can read a field.
-SELECT PARSE_JSON(SNOWFLAKE.CORTEX.COMPLETE(
-  'claude-haiku-4-5',
-  [
-    {'role': 'system',    'content': 'You are the BrewNest assistant. Answer in one sentence.'},
-    {'role': 'user',      'content': 'I have a BrewNest Duo.'},
-    {'role': 'assistant', 'content': 'Great choice! How can I help you with your Duo?'},
-    {'role': 'user',      'content': 'Which machine do I have?'}
-  ],
-  {'temperature': 0}
-)):choices[0]:messages::STRING AS WITH_HISTORY;
--- Expected: it says Duo. Now delete the first user message and the assistant message, and run it
--- again. The model no longer knows.
+SELECT AI_COMPLETE('claude-haiku-4-5',
+  'SYSTEM: You are the BrewNest assistant. Answer in one sentence.\n'
+  || 'USER: I have a BrewNest Duo.\n'
+  || 'ASSISTANT: Great choice! How can I help you with your Duo?\n'
+  || 'USER: Which machine do I have?\n'
+  || 'ASSISTANT:',
+  {'temperature': 0}) AS WITH_HISTORY,
+       AI_COMPLETE('claude-haiku-4-5',
+  'SYSTEM: You are the BrewNest assistant. Answer in one sentence.\n'
+  || 'USER: Which machine do I have?\n'
+  || 'ASSISTANT:',
+  {'temperature': 0}) AS WITHOUT_HISTORY;
+-- Expected: WITH_HISTORY says Duo. WITHOUT_HISTORY does not know: same model, less history.

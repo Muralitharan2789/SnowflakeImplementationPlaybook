@@ -73,6 +73,8 @@ After STEP 5, the "not approved" check returns no rows and the answer is 30 days
 | "It passed once, so it is safe" | Models vary. Repeat attacks, and after each release |
 | Only the user's text is checked | Documents and tool results can attack too |
 | A tool that can do more than needed | Give each agent the smallest set of tools |
+| Scanning only what the page reader shows | `AI_PARSE_DOCUMENT` draws the page and drops hidden text, so the scan misses it. Other pipelines (raw HTML, `get_text()`) keep it. Scan the raw text, as STEP 2 does |
+| A vague scan prompt | "Gives orders to an AI" also flags honest policies full of rules. Say exactly what counts |
 
 ## Quiz
 

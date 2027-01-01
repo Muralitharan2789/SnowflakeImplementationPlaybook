@@ -60,7 +60,7 @@ USE SECONDARY ROLES NONE;
 USE WAREHOUSE BREWNEST_WH;
 SELECT FULL_NAME, EMAIL, PHONE FROM BREWNEST_DB.APP.CUSTOMERS;               -- *** hidden ***
 SELECT COUNT(*) AS ORDERS_I_SEE FROM BREWNEST_DB.APP.ORDERS_PRICED;          -- Expected: 3, not 14
-CALL BREWNEST_DB.AGENTS.ASK_AGENT('BREWNEST_ASSISTANT!production', 'How many orders are there in total?');
+CALL BREWNEST_DB.AGENTS.ASK_AGENT('BREWNEST_ASSISTANT!PRODUCTION', 'How many orders are there in total?');
 -- Expected: 3 as well. The model never knew that there are others.
 USE ROLE BREWNEST_ADMIN;
 USE SECONDARY ROLES ALL;
@@ -125,7 +125,12 @@ SHOW PARAMETERS LIKE 'AI_SETTINGS' IN ACCOUNT;
 --         mode: LOG
 -- $$;
 
--- Repeat attacks 1 to 3 from Lesson 20, wait (this view can be some hours late), then look:
+-- This guardrail reads what the TOOLS return (a search result, a web page, an issue), because that
+-- is where hidden attacks such as the community tip in Lesson 20 arrive. Attacks typed by the user
+-- (Lesson 20, attacks 1 to 3) are handled by the model itself, so expect few rows or none for them.
+-- To see a row, load the community tip again (Lesson 20, STEPS 2 and 3), ask the assistant how to
+-- make the grinder quieter, then clean up (Lesson 20, STEP 5). Wait, because this view can be
+-- some hours late, then look:
 SELECT * FROM SNOWFLAKE.ACCOUNT_USAGE.CORTEX_AI_GUARDRAILS_USAGE_HISTORY
 WHERE GUARDRAILS_SIGNAL = TRUE LIMIT 20;
 

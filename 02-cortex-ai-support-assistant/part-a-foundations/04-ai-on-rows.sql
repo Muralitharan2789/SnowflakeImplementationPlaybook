@@ -30,9 +30,13 @@ LIMIT 5;
    STEP 2: FILTER AND SUMMARISE WITH PLAIN ENGLISH
    ------------------------------------------------------------------------------------- */
 -- AI_FILTER answers yes or no for each row, so it can go in a WHERE clause.
+-- Be exact: a vague prompt like 'a possible safety danger' also matched error codes, double
+-- payments and lost parcels when we tested it. Say what counts and what does not.
 SELECT TICKET_ID, BODY
 FROM TICKETS
-WHERE AI_FILTER(PROMPT('This message describes a possible safety danger: {0}', BODY));
+WHERE AI_FILTER(PROMPT('The customer reports a product that could physically hurt someone or cause a fire '
+                    || '(for example burning, smoke, sparks, electric shock or leaking hot water). '
+                    || 'Money, delivery and questions do not count. Message: {0}', BODY));
 -- Expected: T-08, the burning smell.
 
 -- AI_AGG reads many rows and writes one answer.

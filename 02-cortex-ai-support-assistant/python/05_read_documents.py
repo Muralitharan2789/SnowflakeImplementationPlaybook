@@ -4,6 +4,11 @@ Runs on your own computer. It does not connect to Snowflake and costs nothing.
 
     pip install pypdf beautifulsoup4
     python python/05_read_documents.py
+
+Optional, to read the scanned warranty card with OCR on your computer:
+    pip install pytesseract pillow       and install the Tesseract program itself
+    (Windows: the installer from github.com/UB-Mannheim/tesseract, Mac: brew install tesseract,
+     Linux: apt install tesseract-ocr)
 """
 from pathlib import Path
 
@@ -25,6 +30,17 @@ def read_html(path):
     return main.get_text("\n", strip=True)
 
 
+def read_image(path):
+    """Return the text in a picture with OCR, or None if Tesseract is not installed."""
+    try:
+        import pytesseract
+        from PIL import Image
+        return pytesseract.image_to_string(Image.open(path))
+    except (ImportError, OSError) as error:   # OSError: the Tesseract program itself is missing
+        print(f"(OCR skipped: {error.__class__.__name__}. See the top of this file.)")
+        return None
+
+
 if __name__ == "__main__":
     pdf_text = read_pdf(DOCS / "returns_policy.pdf")
     print("=== PDF ===")
@@ -39,4 +55,8 @@ if __name__ == "__main__":
     print(article[:400])
 
     print("\n=== IMAGE ===")
-    print("warranty_card.png is a picture. These tools cannot read it; you need OCR (see the SQL file).")
+    print("warranty_card.png is a picture. pypdf and BeautifulSoup cannot read it; it needs OCR.")
+    image_text = read_image(DOCS / "warranty_card.png")
+    if image_text:
+        print(image_text[:400])
+        print("Compare it with AI_PARSE_DOCUMENT in the SQL file: is anything missing or wrong?")

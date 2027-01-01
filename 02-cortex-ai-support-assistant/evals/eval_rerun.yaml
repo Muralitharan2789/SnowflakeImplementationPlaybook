@@ -3,7 +3,7 @@ evaluation:
   agent_params:
     agent_name: "BREWNEST_DB.AGENTS.BREWNEST_ASSISTANT"
     agent_type: "CORTEX AGENT"
-    agent_version: "production"
+    agent_version: "PRODUCTION"          # aliases are stored in capitals
   run_params:
     label: "candidate"
     description: "The version that is now called production"
@@ -16,7 +16,8 @@ metrics:
     version: "v3"
   - name: "logical_consistency"
     version: "v3"
-  - name: "groundedness"
+  # Checks groundedness. Do not call it "groundedness": that name is reserved, and the run fails.
+  - name: "fact_check"
     model: "claude-sonnet-4-6"
     score_ranges:
       min_score: [1, 3]

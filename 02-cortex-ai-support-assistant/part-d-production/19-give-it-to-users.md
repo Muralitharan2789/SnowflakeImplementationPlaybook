@@ -43,11 +43,17 @@ server**, never from the chat text. Do not publish this app to real customers wi
 
 ### Token or login window?
 
-| | Token | OAuth |
-|---|---|---|
-| For | Programs | People |
-| Who is it? | One technical user | The real person |
-| If it leaks | Remove it at once. A short end date helps | It ends by itself soon |
+| | Token (PAT) | OAuth for programs (M2M) | OAuth for people (on behalf of the user) |
+|---|---|---|---|
+| For | Your own scripts, tests | A server that talks to Snowflake | An app that people sign in to |
+| Who is it? | One technical user | One technical identity from your login provider | The real person, with their own permissions |
+| In this course | `python/00_service_user.sql` | Not built. Your login provider (for example Microsoft Entra ID or Okta) gives the program its token: Snowflake *External OAuth*, client credentials | Lesson 16 (Claude), CoWork |
+| If it leaks | Remove it at once. A short end date helps | Change the client secret | It ends by itself soon |
+
+**Keep secrets on the server.** A token or client secret must never be in a web page, a mobile app or a
+chat bot's code that users can download. The browser talks to *your* server, and only your server talks
+to Snowflake. The Teams and Slack connections in the table above do this for you. If you write your own
+bot, it works the same way: the bot service holds the secret and calls the agent's REST API (STEP 4).
 
 ### How do you pay?
 

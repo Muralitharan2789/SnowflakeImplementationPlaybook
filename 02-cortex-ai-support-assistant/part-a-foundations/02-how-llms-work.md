@@ -63,6 +63,24 @@ licence, and its test results. Read four things: **intended use**, **context win
 Then test on *your* questions. A high score in a public benchmark does not mean the model is good at
 coffee machine support. Start with a small, fast model and move to a bigger one only if it fails.
 
+> **Try models without SQL:** Snowsight has a **Cortex Playground** (**AI & ML → AI Studio → Cortex
+> Playground → Try**). Ask the same question to two models side by side, and move the temperature and
+> top-p sliders from Lesson 3. It is a preview feature and uses your warehouse and AI credits like SQL.
+
+### What a model does not know
+
+A model learns from text collected up to a certain day, its **knowledge cutoff**. Everything after that
+day, and everything that was never public, is missing:
+
+| It does not know | Example | Why |
+|---|---|---|
+| Recent events | A price change from last week | Happened after the cutoff |
+| Your private data | BrewNest's returns policy, Maya's order | Never in its training text |
+| Exact facts it saw rarely | The error code E-27 | Seen too few times to remember well |
+
+Asking more cleverly does not fix this: no prompt can bring back a fact the model never saw. You must
+**give the model the facts** in the prompt. That is the idea behind RAG.
+
 ### Hallucination, and why we need RAG
 
 A model always predicts *something*. If it does not know your returns policy, it can still write a

@@ -117,6 +117,10 @@ BEGIN
     UNION ALL
     SELECT 1000 + W.INDEX, 'warning', TO_JSON(W.VALUE)
     FROM TABLE(FLATTEN(INPUT => :warnings)) W
+    UNION ALL
+    -- An error (for example a wrong version name) has no content. Show it instead of nothing.
+    SELECT 0, 'error', COALESCE(:resp:code::VARCHAR || ': ', '') || COALESCE(:resp:message::VARCHAR, TO_JSON(:resp))
+    WHERE :content IS NULL
     ORDER BY 1);
   RETURN TABLE(res);
 END;

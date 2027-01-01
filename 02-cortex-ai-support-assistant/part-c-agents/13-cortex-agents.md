@@ -33,6 +33,18 @@ steps, arrows are decisions, and you can stop for a human approval. You can run 
 container in Snowflake or on your own server, and it can still use Snowflake's models, search and tools
 (Lessons 9 and 16 show the connections). This course does not include a LangGraph lab.
 
+> **If you know Databricks:** *Agent Bricks* builds common agents from a form. In Snowflake you build
+> the same things from parts you already know, in SQL or in **AI & ML → Agents**:
+>
+> | Agent Bricks | In this course |
+> |---|---|
+> | Knowledge Assistant | An agent with one Cortex Search tool (Lessons 8 and 13) |
+> | Supervisor Agent | The router agent with sub-agents (Lesson 15) |
+> | Information Extraction | `AI_EXTRACT` (Lesson 6) or `AI_COMPLETE` with a JSON format (Lesson 3) |
+>
+> The *ResponsesAgent* interface of the Mosaic AI Agent Framework has no partner either: a Cortex Agent is
+> called with a list of messages and returns content, the same for SQL, REST and MCP.
+
 ## Build it
 
 1. Run **STEP 1** and read the YAML from top to bottom.

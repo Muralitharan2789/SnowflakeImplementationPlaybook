@@ -7,10 +7,14 @@ apps, and can be tested, released and monitored.
 
 **You need:** basic SQL (`SELECT`, `JOIN`, `INSERT`). No AI knowledge, and almost no Python.
 
-> **Status: not yet tested in a Snowflake account.** The SQL was written from Snowflake's documentation
-> (December 2026). The Python and YAML files, the sample documents and the links were checked on a
-> computer. Snowflake AI features change quickly. If a statement fails, compare it with the
-> current documentation.
+> **Status: tested end to end on 31 December 2026** in an Enterprise account (AWS ap-northeast-1, with
+> cross-region inference). Lessons 1 to 25 were run in order, and the results were compared with every
+> `Expected:` line. Python files 05, 09, 16 and 19, the Streamlit app logic, `release.py` and both
+> evaluation files were run against the same account. **Not run:** Lesson 17 needs your own GitHub
+> OAuth app and a browser login (its SQL matches the current documentation), the paid optimisation in
+> Lesson 23 STEP 4, the Claude connection in Lesson 16 STEP 4, and `99_cleanup.sql`. Model answers vary,
+> so compare meaning, not exact words. Snowflake AI features change quickly: if a statement fails,
+> compare it with the current documentation.
 
 ## What you will build
 
@@ -103,7 +107,8 @@ BrewNest, its documents, products and all people in the data are invented.
 | Topic | Lesson |
 |---|---|
 | Traditional software and generative AI, transformers, tokens, context window | 2 |
-| Model types, model cards, choosing a model, hallucination, prompting / RAG / fine-tuning | 2 |
+| Model types, model cards, choosing a model, Cortex Playground | 2 |
+| Knowledge cutoff, recent events, private data, hallucination, prompting / RAG / fine-tuning | 2 |
 | Message roles, prompt parts, few-shot, chain-of-thought, temperature, top-p, JSON output | 3 |
 | Real-time and batch, AI functions, scheduled pipeline | 4 |
 | RAG architecture, choosing sources, reading PDF, web pages and scans | 5 |
@@ -111,18 +116,21 @@ BrewNest, its documents, products and all people in the data are invented.
 | Embedding models, cosine / L2 / L1, KNN and ANN, HNSW | 7 |
 | Keyword, vector and hybrid search, filters, refresh, managed and self-managed embeddings | 8 |
 | Retriever, prompt, model, parser, LangChain | 9 |
-| Context poisoning, lost in the middle, reranking, precision, recall, faithfulness, relevancy | 10 |
+| Context poisoning, lost in the middle, reranking and cross-encoders, hit rate, precision, recall | 10 |
+| Faithfulness, answer and context relevancy, answer correctness, ground truth | 10, 22 |
 | Text-to-SQL, semantic layer | 11 |
 | ReAct, tool descriptions, SQL and Python tools, tool dependencies | 12 |
-| Managed and custom agents, LangGraph overview | 13 |
+| Managed and custom agents, LangGraph overview, Agent Bricks mapping | 13 |
 | Short-term and long-term memory, traces, spans | 14 |
 | **Multi-agent systems, supervisor pattern, shared tools** | 15 |
 | **MCP: managed, external and custom servers, OAuth, tokens** | 16, 17 |
 | Packaging, versions, rollback, dev / test / prod, automated release, prompt versions | 18 |
+| CI/CD: what can change, what to test, updating the knowledge base, DCM Projects | 18 |
 | Chat app, REST API, pay-per-token and provisioned throughput, Teams and Slack overview | 19 |
+| Authentication: PAT, OAuth M2M, on behalf of the user, secrets on the server | 16, 19 |
 | Governance, licences, prompt injection, jailbreak, prompt extraction, data exfiltration | 20 |
-| Masking, row rules, guardrails, block or mask, too many refusals | 21 |
-| Code and model scoring, BLEU, ROUGE, perplexity, toxicity, benchmarks, human review | 22 |
+| Masking, row rules, guardrails, block or mask, too many refusals, log mode | 21 |
+| Code and model scoring, BLEU, ROUGE, perplexity, loss, toxicity, benchmarks, human review | 22 |
 | DSPy idea, prompt optimisation, quality / speed / cost | 23 |
 | Usage, latency, errors, live sampling, budgets, alerts | 24 |
 
@@ -142,6 +150,15 @@ what to use here.
 | Ready-made groundedness score for agents | You build it: a custom metric | 22 |
 | Llama Guard | Explained, with Snowflake's guardrail setting | 21 |
 | Databricks AI Security Framework | The idea only | 20 |
+| AI Playground | Cortex Playground in Snowsight | 2 |
+| Unity Catalog volume | A stage (`@DOC_STAGE`) | 5 |
+| PySpark over many files | SQL over `DIRECTORY(@stage)`, run by the warehouse | 5 |
+| Change Data Feed for Delta Sync | `CHANGE_TRACKING = TRUE` on the chunk table | 6, 8 |
+| Agent Bricks (Knowledge Assistant, Supervisor, Information Extraction) | Built from the parts of Lessons 6, 13 and 15 | 13 |
+| ResponsesAgent | A Cortex Agent: messages in, content out | 13 |
+| Model Serving endpoint, Review App | The agent object, its REST API, and Snowsight's agent chat | 13, 19 |
+| Declarative Automation Bundles | Scripts with the Snowflake CLI, or DCM Projects | 18 |
+| AI Gateway, inference logging | Agent observability events and `ACCOUNT_USAGE` views | 24 |
 
 ## Known limitations
 
@@ -150,6 +167,9 @@ what to use here.
 - The return rules are in the PDF **and** in the function `CHECK_RETURN_WINDOW`. Change both.
 - `BREWNEST_ROUTER` finds the customer from the Snowflake login. A public website needs its own login and
   must pass the customer safely (Lesson 19).
+- Agent version aliases are stored in capitals. Call `BREWNEST_ASSISTANT!PRODUCTION`; `!production` fails
+  with "Version not found".
+- New accounts cannot use the old `SNOWFLAKE.CORTEX.COMPLETE` function. The course uses `AI_COMPLETE`.
 - Model names go out of date. The course uses `claude-haiku-4-5`, `claude-sonnet-4-6` and `llama3.3-70b`.
   To change one, search for its name in this folder.
 

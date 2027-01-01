@@ -61,6 +61,8 @@ if __name__ == "__main__":
     }))
 
     print("\nCALL ask_brewnest")
+    # If the agent needs more than 45 seconds, the reply holds a run_id instead of the answer.
+    # tools/list shows the extra tools to read it later (ASYNC_AGENT_RUN_STATUS, AGENT_RUN_RESULT).
     print(call_server("tools/call", {
         "name": "ask_brewnest",
         "arguments": {"text": "My machine shows E-27. What should I do?"},

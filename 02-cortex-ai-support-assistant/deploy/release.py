@@ -66,6 +66,9 @@ def main():
     folder = f"@{args.database}.AGENTS.DEPLOY_STAGE/brewnest_assistant"
 
     # 1. Upload the spec and create a version. Customers still use the old one.
+    #    ADD VERSION FROM fails while a LIVE draft exists, so commit a leftover draft first.
+    if any(row["name"] is None for row in session.sql(f"SHOW VERSIONS IN AGENT {agent}").collect()):
+        session.sql(f"ALTER AGENT {agent} COMMIT COMMENT = 'Draft saved by release.py'").collect()
     session.file.put_stream(io.BytesIO(load_spec(args.database).encode()), f"{folder}/agent_spec.yaml",
                             auto_compress=False, overwrite=True)
     session.sql(f"ALTER AGENT {agent} ADD VERSION FROM {folder} COMMENT = 'Created by release.py'").collect()
@@ -84,8 +87,8 @@ def main():
 
     # 3. Move the name "production" to the new version.
     if args.promote:
-        session.sql(f"ALTER AGENT {agent} MODIFY VERSION {version} SET ALIAS = production").collect()
-        print("production is now", version)
+        session.sql(f"ALTER AGENT {agent} MODIFY VERSION {version} SET ALIAS = PRODUCTION").collect()
+        print("PRODUCTION is now", version)
     else:
         print("Tests passed. Run again with --promote to release.")
 

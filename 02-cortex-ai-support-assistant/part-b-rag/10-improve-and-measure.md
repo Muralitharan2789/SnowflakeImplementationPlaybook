@@ -37,6 +37,22 @@ number, not a feeling.
 
 Always measure the search first. It is cheap, exact, and explains most bad answers.
 
+Other names for the same ideas: **context relevancy** asks if the found chunks are about the question
+(close to precision). **Context recall** is recall. **Answer correctness** compares the answer with a
+known good answer, the **ground truth**. You need ground truth for correctness and recall, but not for
+faithfulness or relevancy. Lesson 22 uses ground truth for the whole agent.
+
+### How a reranker scores
+
+Vector search turns the question and each chunk into numbers **separately**, then compares them. That is
+fast, so it can look at every chunk. A reranker of the **cross-encoder** kind reads the question and one
+chunk **together** and gives a relevance score. It understands more, but it is slow, so it only checks
+the best few candidates from the first search.
+
+Cortex Search reranks by default. Snowflake says turning it off saves about 100 to 300 ms per query, but
+the answers can get worse. Use `"scoring_config": {"reranker": "none"}` to turn it off, and decide with
+the numbers from STEP 2, not by feeling.
+
 ## Build it
 
 Run [10-improve-and-measure.sql](10-improve-and-measure.sql):

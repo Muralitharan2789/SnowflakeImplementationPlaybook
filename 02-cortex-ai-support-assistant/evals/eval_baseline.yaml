@@ -26,7 +26,8 @@ metrics:
     version: "v3"
   - name: "logical_consistency"
     version: "v3"
-  - name: "groundedness"
+  # Checks groundedness. Do not call it "groundedness": that name is reserved, and the run fails.
+  - name: "fact_check"
     model: "claude-sonnet-4-6"
     score_ranges:
       min_score: [1, 3]

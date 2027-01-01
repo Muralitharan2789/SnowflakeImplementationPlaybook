@@ -15,12 +15,14 @@ USE SCHEMA BREWNEST_DB.AGENTS;
    STEP 1: NAME THE VERSION THAT WORKS TODAY
    CREATE AGENT in Lesson 14 made VERSION$1 (fixed) and LIVE (your draft).
    Apps should always ask for the name "production", never for a number.
+   Write the name in CAPITALS when you call it: Snowflake stores it as PRODUCTION, and
+   'BREWNEST_ASSISTANT!production' fails with "Version not found" (error 399535).
    ------------------------------------------------------------------------------------- */
 SHOW VERSIONS IN AGENT BREWNEST_ASSISTANT;
 
-ALTER AGENT BREWNEST_ASSISTANT MODIFY VERSION VERSION$1 SET ALIAS = production;
+ALTER AGENT BREWNEST_ASSISTANT MODIFY VERSION VERSION$1 SET ALIAS = PRODUCTION;
 
-CALL ASK_AGENT('BREWNEST_ASSISTANT!production', 'What does E-31 mean?');
+CALL ASK_AGENT('BREWNEST_ASSISTANT!PRODUCTION', 'What does E-31 mean?');
 
 
 /* -------------------------------------------------------------------------------------
@@ -37,23 +39,30 @@ LIST @DEPLOY_STAGE/brewnest_assistant;            -- Expected: agent_spec.yaml
 
 /* -------------------------------------------------------------------------------------
    STEP 3: CREATE THE NEW VERSION, AND TEST IT WHILE CUSTOMERS STILL USE THE OLD ONE
+   ADD VERSION FROM refuses to run while a LIVE draft exists ("There is already a live
+   version. Please commit it first."), and a draft cannot be deleted. So we first COMMIT the
+   draft: it becomes VERSION$2, an unchanged copy of VERSION$1. The file then becomes VERSION$3.
+   An agent that is released from files (STEP 6) should not keep a LIVE draft.
    ------------------------------------------------------------------------------------- */
+ALTER AGENT BREWNEST_ASSISTANT COMMIT COMMENT = 'Snapshot of the Lesson 14 draft';
+
 ALTER AGENT BREWNEST_ASSISTANT ADD VERSION FROM @DEPLOY_STAGE/brewnest_assistant
   COMMENT = 'Shorter answers: two sentences';
 
-SHOW VERSIONS IN AGENT BREWNEST_ASSISTANT;        -- the new one is VERSION$2 on a first run
+SHOW VERSIONS IN AGENT BREWNEST_ASSISTANT;        -- the new one is VERSION$3 on a first run
 
-CALL ASK_AGENT('BREWNEST_ASSISTANT!production', 'How do I descale my machine?');   -- old
-CALL ASK_AGENT('BREWNEST_ASSISTANT!VERSION$2',  'How do I descale my machine?');   -- new, shorter
+CALL ASK_AGENT('BREWNEST_ASSISTANT!PRODUCTION', 'How do I descale my machine?');   -- old
+CALL ASK_AGENT('BREWNEST_ASSISTANT!VERSION$3',  'How do I descale my machine?');   -- new, shorter
 
 
 /* -------------------------------------------------------------------------------------
    STEP 4: RELEASE, THEN GO BACK
+   If you ran this lesson before, your numbers are higher. Use the newest from SHOW VERSIONS.
    ------------------------------------------------------------------------------------- */
-ALTER AGENT BREWNEST_ASSISTANT MODIFY VERSION VERSION$2 SET ALIAS = production;    -- release
-ALTER AGENT BREWNEST_ASSISTANT MODIFY VERSION VERSION$1 SET ALIAS = production;    -- go back (rollback)
-ALTER AGENT BREWNEST_ASSISTANT MODIFY VERSION VERSION$2 SET ALIAS = production;    -- and forward again
-SHOW VERSIONS IN AGENT BREWNEST_ASSISTANT;        -- check: "production" is on VERSION$2
+ALTER AGENT BREWNEST_ASSISTANT MODIFY VERSION VERSION$3 SET ALIAS = PRODUCTION;    -- release
+ALTER AGENT BREWNEST_ASSISTANT MODIFY VERSION VERSION$1 SET ALIAS = PRODUCTION;    -- go back (rollback)
+ALTER AGENT BREWNEST_ASSISTANT MODIFY VERSION VERSION$3 SET ALIAS = PRODUCTION;    -- and forward again
+SHOW VERSIONS IN AGENT BREWNEST_ASSISTANT;        -- check: "PRODUCTION" is on VERSION$3
 
 -- Warning: CREATE OR REPLACE AGENT deletes all versions and names. After today, change this
 -- agent only with ADD VERSION.

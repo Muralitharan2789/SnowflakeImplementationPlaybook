@@ -68,4 +68,4 @@ tool_resources:
 $$;
 
 /* TASK 4: name the good version, so you can always come back to it */
-ALTER AGENT STAFF_GUIDE MODIFY VERSION VERSION$1 SET ALIAS = production;
+ALTER AGENT STAFF_GUIDE MODIFY VERSION VERSION$1 SET ALIAS = PRODUCTION;

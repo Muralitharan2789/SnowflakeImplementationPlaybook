@@ -32,6 +32,7 @@ Do as much as possible with code. Use a judge for the rest.
 | **BLEU** | Same word groups as a reference text | Translation |
 | **ROUGE** | How many of the expected words appear | Summaries |
 | **Perplexity** | How surprised a model is by a text. Lower is better | Comparing base models |
+| **Loss** | The error a model makes while it is trained. Lower is better | People who train or fine-tune models |
 | **Toxicity** | Is the text insulting or harmful? | Public chat |
 | **Benchmarks** (such as MMLU) | A public exam for models | A first choice, never the last |
 
@@ -62,7 +63,7 @@ new one, compare.
 
 - STEP 1 shows six times `TRUE`. If not, repair the tool before you pay for an evaluation.
 - Each run shows three metrics for 11 questions.
-- You can say in one sentence whether VERSION$2 is better, and why.
+- You can say in one sentence whether the new version (VERSION$3) is better, and why.
 
 You can also see the runs in Snowsight: **AI & ML → Agents → BREWNEST_ASSISTANT → Evaluations**.
 
@@ -72,6 +73,7 @@ You can also see the runs in Snowsight: **AI & ML → Agents → BREWNEST_ASSIST
 |---|---|---|
 | "Dataset already exists" | You used the baseline file twice | Use `eval_rerun.yaml` |
 | All scores are 0 | The role may not use the judge model | Ask for access to the model |
+| `Metric 'groundedness' failed` and the run is FAILED | `groundedness` is a reserved name. A custom metric with this name always fails | Give your metric another name. Our files call it `fact_check` |
 | Only easy questions | The score is always high | Add traps, and questions with no answer |
 | A difference of 0.01 | It is noise | Look at single answers, or run it again |
 

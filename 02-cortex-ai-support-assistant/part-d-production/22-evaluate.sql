@@ -77,7 +77,7 @@ ORDER BY METRIC_NAME, EVAL_AGG_SCORE LIMIT 15;
 
 
 /* -------------------------------------------------------------------------------------
-   STEP 5: EVALUATE "production" (VERSION$2, two sentences) AND COMPARE
+   STEP 5: EVALUATE "PRODUCTION" (VERSION$3, two sentences) AND COMPARE
    ------------------------------------------------------------------------------------- */
 CALL EXECUTE_AI_EVALUATION('START',  OBJECT_CONSTRUCT('run_name', 'candidate-1'), '@EVAL_STAGE/eval_rerun.yaml');
 CALL EXECUTE_AI_EVALUATION('STATUS', OBJECT_CONSTRUCT('run_name', 'candidate-1'), '@EVAL_STAGE/eval_rerun.yaml');
