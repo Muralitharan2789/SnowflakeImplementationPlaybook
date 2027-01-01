@@ -7,7 +7,7 @@ they work.
 
 | You want to | Start here | You need |
 |---|---|---|
-| Learn how Snowflake works: warehouses, storage, loading, security, performance | [00 · FinCore platform course](00-fincore-platform-course/README.md) | Basic SQL |
+| Learn how Snowflake works: warehouses, storage, loading, security, performance | [00 · Snowflake platform course](00-snowflake-platform-course/README.md) | Basic SQL |
 | Check data automatically and find the bad rows | [01 · Metadata-driven data quality](01-metadata-driven-data-quality/README.md) | SQL, and a first look at stored procedures |
 | Build an AI assistant: RAG, agents, multi-agent, MCP | [02 · AI support assistant with Cortex](02-cortex-ai-support-assistant/README.md) | Basic SQL. No AI knowledge |
 
@@ -18,12 +18,12 @@ cleanup, so you can also take only the one you need.
 
 New to Snowflake? Work down this list and tick off each step.
 
-**Course 00 · FinCore platform**
+**Course 00 · Snowflake platform**
 
-1. [ ] [Foundations F01 to F08](00-fincore-platform-course/1-foundations/README.md), in number order
-2. [ ] [Performance week P05a to P05f](00-fincore-platform-course/2-practitioner/P05-performance-week/README.md), setup first
-3. [ ] [A01 theory](00-fincore-platform-course/3-architect/A01-target-state-platform/THEORY.md), reading only
-4. [ ] [Cleanup](00-fincore-platform-course/README.md#cleanup)
+1. [ ] [Foundations F01 to F08](00-snowflake-platform-course/1-foundations/README.md), in number order
+2. [ ] [Performance week P05a to P05f](00-snowflake-platform-course/2-practitioner/P05-performance-week/README.md), setup first
+3. [ ] [A01 theory](00-snowflake-platform-course/3-architect/A01-target-state-platform/THEORY.md), reading only
+4. [ ] [Cleanup](00-snowflake-platform-course/README.md#cleanup)
 
 **Course 01 · Data quality**
 
@@ -39,7 +39,7 @@ New to Snowflake? Work down this list and tick off each step.
 
 ## What is inside
 
-| | 00 · FinCore platform | 01 · Data quality | 02 · AI assistant |
+| | 00 · Snowflake platform | 01 · Data quality | 02 · AI assistant |
 |---|---|---|---|
 | **Format** | 8 foundation lessons, 6 performance lessons, 1 theory chapter | 1 guided project in 13 acts, plus an extension | 25 short lessons |
 | **Story** | A bank, FinCore | A sales warehouse (TPC-H) | A coffee machine shop, BrewNest |
