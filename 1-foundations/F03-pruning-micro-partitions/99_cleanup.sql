@@ -1,0 +1,3 @@
+-- F03 cleanup: drops the unsorted copy only. Keep TRANSACTIONS and MEASURE_PRUNING (later lessons use them).
+USE ROLE SYSADMIN;
+DROP TABLE IF EXISTS FINCORE_RAW.CORE_BANKING.TRANSACTIONS_UNSORTED;

@@ -1,0 +1,44 @@
+/* =====================================================================================================
+   P05b · 03_prove.sql : every row must say PASS
+   Reads the latest PERF_COMPARE verdicts (it doesn't re-run the slow queries).
+   ===================================================================================================== */
+USE ROLE FR_DATA_ENGINEER;
+USE WAREHOUSE FC_PERF_WH;
+
+CREATE OR REPLACE TEMPORARY TABLE FINCORE_ADMIN.OPS.TMP_P05B AS
+SELECT BEFORE_LABEL, AFTER_LABEL, SAME_RESULT, VERDICT, MB_BEFORE, MB_AFTER, ELAPSED_MS_BEFORE, ELAPSED_MS_AFTER
+FROM FINCORE_ADMIN.OPS.PERF_COMPARE_LOG
+WHERE BEFORE_LABEL LIKE 'P05B_%'
+QUALIFY ROW_NUMBER() OVER (PARTITION BY BEFORE_LABEL, AFTER_LABEL ORDER BY COMPARED_AT DESC) = 1;
+
+SHOW WAREHOUSES LIKE 'FC_PERF_WH';
+CREATE OR REPLACE TEMPORARY TABLE FINCORE_ADMIN.OPS.TMP_P05B_WH AS SELECT "size" AS SZ FROM TABLE(RESULT_SCAN(LAST_QUERY_ID()));
+
+SELECT 'C1 all six rewrites compared (Q1-Q6 BEFORE vs AFTER)' AS CHECK_NAME,
+       IFF((SELECT COUNT(*) FROM FINCORE_ADMIN.OPS.TMP_P05B
+            WHERE AFTER_LABEL IN ('P05B_Q1_AFTER','P05B_Q2_AFTER','P05B_Q3_AFTER',
+                                  'P05B_Q4_AFTER','P05B_Q5_AFTER','P05B_Q6_AFTER')) = 6, 'PASS', 'FAIL') AS RESULT
+UNION ALL
+SELECT 'C1 all six return the same result as before',
+       IFF((SELECT COUNT_IF(SAME_RESULT) FROM FINCORE_ADMIN.OPS.TMP_P05B
+            WHERE AFTER_LABEL LIKE 'P05B_Q__AFTER') = 6, 'PASS', 'FAIL')
+UNION ALL
+SELECT 'C1 at least 5 of 6 rewrites PASS (50%+ saving, no remote spill)',
+       IFF((SELECT COUNT_IF(VERDICT = 'PASS') FROM FINCORE_ADMIN.OPS.TMP_P05B
+            WHERE AFTER_LABEL LIKE 'P05B_Q__AFTER') >= 5, 'PASS', 'FAIL')
+UNION ALL
+SELECT 'C2 Q1 measured on MEDIUM (existing approach) for the cost comparison',
+       IFF((SELECT COUNT(*) FROM FINCORE_ADMIN.OPS.PERF_EVIDENCE
+            WHERE LABEL = 'P05B_Q1_ON_MEDIUM' AND WAREHOUSE_SIZE = 'Medium') >= 1, 'PASS', 'FAIL')
+UNION ALL
+SELECT 'C2 FC_PERF_WH is back to XSMALL',
+       IFF((SELECT SZ FROM FINCORE_ADMIN.OPS.TMP_P05B_WH) IN ('X-Small', 'XSMALL'), 'PASS', 'FAIL')
+UNION ALL
+SELECT 'C3 the PR was caught: it returns a different result',
+       IFF((SELECT SAME_RESULT FROM FINCORE_ADMIN.OPS.TMP_P05B WHERE AFTER_LABEL = 'P05B_BF_PR') = FALSE, 'PASS', 'FAIL')
+UNION ALL
+SELECT 'C3 the fixed report returns the same result as the original',
+       IFF((SELECT SAME_RESULT FROM FINCORE_ADMIN.OPS.TMP_P05B WHERE AFTER_LABEL = 'P05B_BF_FIXED'), 'PASS', 'FAIL')
+UNION ALL
+SELECT 'C3 the fixed report reads less data than the original',
+       IFF((SELECT MB_AFTER < MB_BEFORE FROM FINCORE_ADMIN.OPS.TMP_P05B WHERE AFTER_LABEL = 'P05B_BF_FIXED'), 'PASS', 'FAIL');

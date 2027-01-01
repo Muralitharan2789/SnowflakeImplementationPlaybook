@@ -1,0 +1,33 @@
+/* =====================================================================================================
+   F07 · 03_prove.sql : every row must say PASS
+   ===================================================================================================== */
+USE ROLE SYSADMIN;
+USE WAREHOUSE FC_TRANSFORM_WH;
+
+SELECT 'C1 raw events landed (200k + 20k)' AS CHECK_NAME,
+       IFF((SELECT COUNT(*) FROM FINCORE_RAW.CARDS.CARD_EVENTS_RAW) = 220000, 'PASS', 'FAIL') AS RESULT
+UNION ALL
+SELECT 'C3 CARD_EVENTS: one row per event',
+       IFF((SELECT COUNT(*) FROM FINCORE_CORE.CARDS.CARD_EVENTS) = 220000
+       AND (SELECT COUNT(DISTINCT EVENT_ID) FROM FINCORE_CORE.CARDS.CARD_EVENTS) = 220000, 'PASS', 'FAIL')
+UNION ALL
+SELECT 'C3 WALLET_TYPE present for some events, NULL for others',
+       IFF((SELECT COUNT_IF(WALLET_TYPE IS NULL) FROM FINCORE_CORE.CARDS.CARD_EVENTS) > 0
+       AND (SELECT COUNT_IF(WALLET_TYPE IS NOT NULL) FROM FINCORE_CORE.CARDS.CARD_EVENTS) > 0, 'PASS', 'FAIL')
+UNION ALL
+SELECT 'C4 CARD_EVENT_RULES: one row per triggered rule',
+       IFF((SELECT COUNT(*) FROM FINCORE_CORE.CARDS.CARD_EVENT_RULES)
+         = (SELECT SUM(ARRAY_SIZE(V:risk.rules_triggered)) FROM FINCORE_RAW.CARDS.CARD_EVENTS_RAW), 'PASS', 'FAIL')
+UNION ALL
+SELECT 'C5 events with zero rules exist and are kept in CARD_EVENTS',
+       IFF((SELECT COUNT_IF(RULES_COUNT = 0) FROM FINCORE_CORE.CARDS.CARD_EVENTS) > 0, 'PASS', 'FAIL')
+UNION ALL
+SELECT 'C6 every EVENT_TS parsed and within 24-25 Dec 2026',
+       IFF((SELECT COUNT(*) FROM FINCORE_CORE.CARDS.CARD_EVENTS
+            WHERE EVENT_TS IS NULL OR EVENT_DATE NOT BETWEEN '2026-12-24' AND '2026-12-25') = 0, 'PASS', 'FAIL')
+UNION ALL
+SELECT 'C6 MCC filled for old and new events',
+       IFF((SELECT COUNT_IF(MCC IS NULL) FROM FINCORE_CORE.CARDS.CARD_EVENTS) = 0, 'PASS', 'FAIL')
+UNION ALL
+SELECT 'C6 AMOUNT parsed for every event',
+       IFF((SELECT COUNT_IF(AMOUNT IS NULL) FROM FINCORE_CORE.CARDS.CARD_EVENTS) = 0, 'PASS', 'FAIL');
