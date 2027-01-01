@@ -12,31 +12,34 @@
    Everything Claude can do is limited to what DQ_MCP_READ_ROLE is allowed to do.
    ===================================================================================== */
 
--- OWNER ROLE: the role you used for 01_setup_and_run.sql. This script assumes ACCOUNTADMIN. If you used
--- another role, put its name on every line marked "-- OWNER ROLE".
+-- OWNER ROLE: SYSADMIN, the role that owns DMF_DEMO_DB (see ../01_setup_and_run.sql ACT 0). Every object in
+-- DMF_DEMO_DB.DQ is created as SYSADMIN. ACCOUNTADMIN is used only for account-level work (Cortex database
+-- role, OAuth integration). If you used another role for the main lesson, change every line marked "-- OWNER ROLE".
+-- All names are fully qualified, so each statement can be run on its own.
 
 
 /* -------------------------------------------------------------------------------------
    STEP 1: A SMALL ROLE AND A SMALL WAREHOUSE
    Claude acts as DQ_MCP_READ_ROLE, never as ACCOUNTADMIN. The role starts with nothing.
    ------------------------------------------------------------------------------------- */
-USE ROLE ACCOUNTADMIN;
-CREATE WAREHOUSE IF NOT EXISTS DQ_WH
-  WAREHOUSE_SIZE = XSMALL AUTO_SUSPEND = 60 AUTO_RESUME = TRUE INITIALLY_SUSPENDED = TRUE;
+USE ROLE USERADMIN;                                  -- roles are created by USERADMIN
 CREATE ROLE IF NOT EXISTS DQ_MCP_READ_ROLE;
-GRANT ROLE DQ_MCP_READ_ROLE TO ROLE ACCOUNTADMIN;   -- OWNER ROLE (so you can test as the small role)
-GRANT USAGE ON WAREHOUSE DQ_WH TO ROLE DQ_MCP_READ_ROLE;
-GRANT USAGE ON WAREHOUSE DQ_WH TO ROLE ACCOUNTADMIN;             -- OWNER ROLE
+GRANT ROLE DQ_MCP_READ_ROLE TO ROLE SYSADMIN;        -- OWNER ROLE (so you can test as the small role)
+
+USE ROLE ACCOUNTADMIN;                               -- account-level: SNOWFLAKE database role
 GRANT DATABASE ROLE SNOWFLAKE.CORTEX_USER TO ROLE DQ_MCP_READ_ROLE;
 
-USE ROLE ACCOUNTADMIN;   -- OWNER ROLE
+USE ROLE SYSADMIN;   -- OWNER ROLE: owns the warehouse and everything below
+CREATE WAREHOUSE IF NOT EXISTS DQ_WH
+  WAREHOUSE_SIZE = XSMALL AUTO_SUSPEND = 60 AUTO_RESUME = TRUE INITIALLY_SUSPENDED = TRUE;
+GRANT USAGE ON WAREHOUSE DQ_WH TO ROLE DQ_MCP_READ_ROLE;
 USE WAREHOUSE DQ_WH;
 USE SCHEMA DMF_DEMO_DB.DQ;
 GRANT USAGE ON DATABASE DMF_DEMO_DB    TO ROLE DQ_MCP_READ_ROLE;
 GRANT USAGE ON SCHEMA   DMF_DEMO_DB.DQ TO ROLE DQ_MCP_READ_ROLE;
 
 -- Sanity check: one row per rule. If every row says NOT_RUN: CALL DQ.RUN_DQ_CHECKS('MANUAL');
-SELECT RULE_ID, TABLE_NAME, QUALITY_STATUS, MEASUREMENT_TIME FROM VW_DQ_LATEST ORDER BY RULE_ID;
+SELECT RULE_ID, TABLE_NAME, QUALITY_STATUS, MEASUREMENT_TIME FROM DMF_DEMO_DB.DQ.VW_DQ_LATEST ORDER BY RULE_ID;
 
 
 /* -------------------------------------------------------------------------------------
@@ -46,7 +49,7 @@ SELECT RULE_ID, TABLE_NAME, QUALITY_STATUS, MEASUREMENT_TIME FROM VW_DQ_LATEST O
    There is no "total of all measured values" on purpose: one rule counts rows, another returns a
    percentage and another returns seconds, so their sum means nothing.
    ------------------------------------------------------------------------------------- */
-CREATE OR REPLACE SEMANTIC VIEW SV_DATA_QUALITY
+CREATE OR REPLACE SEMANTIC VIEW DMF_DEMO_DB.DQ.SV_DATA_QUALITY
 
   TABLES (
     checks AS DMF_DEMO_DB.DQ.VW_DQ_LATEST PRIMARY KEY (RULE_ID)
@@ -86,7 +89,7 @@ CREATE OR REPLACE SEMANTIC VIEW SV_DATA_QUALITY
 
 -- Test it in SQL first. The totals must match VW_DQ_SCORECARD.
 SELECT * FROM SEMANTIC_VIEW(
-  SV_DATA_QUALITY
+  DMF_DEMO_DB.DQ.SV_DATA_QUALITY
   DIMENSIONS checks.checked_table
   METRICS checks.total_rules, checks.passed_rules, checks.failed_rules, checks.not_evaluated_rules
 ) ORDER BY CHECKED_TABLE;
@@ -102,7 +105,7 @@ SELECT * FROM SEMANTIC_VIEW(
    USAGE on this one procedure and no write access to any table. It takes no input, so there is
    nothing for a caller to inject.
    ------------------------------------------------------------------------------------- */
-CREATE OR REPLACE PROCEDURE SP_EXECUTE_DQ_RUN()
+CREATE OR REPLACE PROCEDURE DMF_DEMO_DB.DQ.SP_EXECUTE_DQ_RUN()
 RETURNS VARCHAR LANGUAGE JAVASCRIPT EXECUTE AS OWNER AS
 $$
 try {
@@ -121,16 +124,16 @@ $$;
 /* -------------------------------------------------------------------------------------
    STEP 4: GRANTS, THEN TEST AS THE SMALL ROLE, BEFORE ANY AI IS INVOLVED
    ------------------------------------------------------------------------------------- */
-GRANT SELECT ON VIEW          VW_DQ_LATEST        TO ROLE DQ_MCP_READ_ROLE;
-GRANT SELECT ON SEMANTIC VIEW SV_DATA_QUALITY     TO ROLE DQ_MCP_READ_ROLE;
-GRANT USAGE  ON PROCEDURE     SP_EXECUTE_DQ_RUN() TO ROLE DQ_MCP_READ_ROLE;
+GRANT SELECT ON VIEW          DMF_DEMO_DB.DQ.VW_DQ_LATEST        TO ROLE DQ_MCP_READ_ROLE;
+GRANT SELECT ON SEMANTIC VIEW DMF_DEMO_DB.DQ.SV_DATA_QUALITY     TO ROLE DQ_MCP_READ_ROLE;
+GRANT USAGE  ON PROCEDURE     DMF_DEMO_DB.DQ.SP_EXECUTE_DQ_RUN() TO ROLE DQ_MCP_READ_ROLE;
 
 USE ROLE DQ_MCP_READ_ROLE;
 SELECT COUNT(*) AS RULES FROM DMF_DEMO_DB.DQ.VW_DQ_LATEST;    -- works
 CALL DMF_DEMO_DB.DQ.SP_EXECUTE_DQ_RUN();                      -- expect {"status":"SUCCESS", ... "Errors: 0"}
 -- This one must FAIL. If it works, the role can do too much:
 -- DELETE FROM DMF_DEMO_DB.DQ.DQ_RULES;
-USE ROLE ACCOUNTADMIN;   -- OWNER ROLE
+USE ROLE SYSADMIN;   -- OWNER ROLE
 
 
 /* -------------------------------------------------------------------------------------
@@ -140,7 +143,7 @@ USE ROLE ACCOUNTADMIN;   -- OWNER ROLE
    The instructions ask for confirmation first. That is a good habit, not a lock: a model can ignore
    it. The real limit is the role from STEP 4.
    ------------------------------------------------------------------------------------- */
-CREATE OR REPLACE AGENT DQ_OPERATIONS_AGENT
+CREATE OR REPLACE AGENT DMF_DEMO_DB.DQ.DQ_OPERATIONS_AGENT
   COMMENT = 'Answers data quality questions and runs the checks on request'
   FROM SPECIFICATION
 $$
@@ -176,21 +179,21 @@ tool_resources:
     identifier: DMF_DEMO_DB.DQ.SP_EXECUTE_DQ_RUN
     execution_environment: {type: warehouse, warehouse: DQ_WH}
 $$;
-GRANT USAGE ON AGENT DQ_OPERATIONS_AGENT TO ROLE DQ_MCP_READ_ROLE;
+GRANT USAGE ON AGENT DMF_DEMO_DB.DQ.DQ_OPERATIONS_AGENT TO ROLE DQ_MCP_READ_ROLE;
 
 -- Ask it from SQL. Compare the answer with the query below it.
 SELECT TRY_PARSE_JSON(SNOWFLAKE.CORTEX.DATA_AGENT_RUN(
   'DMF_DEMO_DB.DQ.DQ_OPERATIONS_AGENT',
   $${"messages": [{"role": "user", "content": [{"type": "text", "text": "Which critical rules are failing, and who owns them?"}]}]}$$
 )) AS RESPONSE;
-SELECT RULE_NAME, OWNER FROM VW_DQ_LATEST WHERE SEVERITY = 'CRITICAL' AND QUALITY_STATUS = 'ISSUE';
+SELECT RULE_NAME, OWNER FROM DMF_DEMO_DB.DQ.VW_DQ_LATEST WHERE SEVERITY = 'CRITICAL' AND QUALITY_STATUS = 'ISSUE';
 
 
 /* -------------------------------------------------------------------------------------
    STEP 6: THE MCP SERVER: THE DOOR CLAUDE USES
    One tool only: the agent. Claude gets no free SQL.
    ------------------------------------------------------------------------------------- */
-CREATE OR REPLACE MCP SERVER DQ_MCP_SERVER
+CREATE OR REPLACE MCP SERVER DMF_DEMO_DB.DQ.DQ_MCP_SERVER
   FROM SPECIFICATION
 $$
 tools:
@@ -200,7 +203,7 @@ tools:
     identifier: DMF_DEMO_DB.DQ.DQ_OPERATIONS_AGENT
     description: "Ask about data quality status, or ask to run the data quality checks."
 $$;
-GRANT USAGE ON MCP SERVER DQ_MCP_SERVER TO ROLE DQ_MCP_READ_ROLE;   -- run again after CREATE OR REPLACE
+GRANT USAGE ON MCP SERVER DMF_DEMO_DB.DQ.DQ_MCP_SERVER TO ROLE DQ_MCP_READ_ROLE;   -- run again after CREATE OR REPLACE
 
 SELECT 'https://' || LOWER(REPLACE(CURRENT_ORGANIZATION_NAME() || '-' || CURRENT_ACCOUNT_NAME(), '_', '-'))
        || '.snowflakecomputing.com/api/v2/databases/DMF_DEMO_DB/schemas/DQ/mcp-servers/DQ_MCP_SERVER' AS MCP_URL;

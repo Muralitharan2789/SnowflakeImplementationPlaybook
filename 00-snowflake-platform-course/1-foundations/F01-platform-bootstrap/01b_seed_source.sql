@@ -24,12 +24,23 @@ USE WAREHOUSE FC_SEED_WH;
 
 CREATE DATABASE IF NOT EXISTS FINCORE_SRC COMMENT = 'Simulated FinCore source systems (lab only)';
 CREATE SCHEMA   IF NOT EXISTS FINCORE_SRC.CORE_BANKING;
+-- OWNERSHIP PRE-CHECK: both must show owner = SYSADMIN. If they show ACCOUNTADMIN (an earlier run used the
+-- wrong role), CREATE TABLE below fails with "Insufficient privileges". Repair once, then continue:
+--   USE ROLE ACCOUNTADMIN;
+--   GRANT OWNERSHIP ON DATABASE FINCORE_SRC TO ROLE SYSADMIN COPY CURRENT GRANTS;
+--   GRANT OWNERSHIP ON ALL SCHEMAS IN DATABASE FINCORE_SRC TO ROLE SYSADMIN COPY CURRENT GRANTS;
+--   USE ROLE SYSADMIN;
+SHOW DATABASES LIKE 'FINCORE_SRC';
+SHOW SCHEMAS LIKE 'CORE_BANKING' IN DATABASE FINCORE_SRC;
+
+-- Context is a convenience only: every statement below uses fully qualified names.
+USE DATABASE FINCORE_SRC;
 USE SCHEMA FINCORE_SRC.CORE_BANKING;
 
 -- ---------------------------------------------------------------------------------------------------
 -- BRANCHES: 20 cities, 4 per region. Branch n sits in city MOD(n,20).
 -- ---------------------------------------------------------------------------------------------------
-CREATE OR REPLACE TABLE BRANCHES AS
+CREATE OR REPLACE TABLE FINCORE_SRC.CORE_BANKING.BRANCHES AS
 WITH g AS (
   SELECT ROW_NUMBER() OVER (ORDER BY SEQ4()) AS ID,
          UNIFORM(0, 3650, RANDOM())          AS R_DAYS
@@ -56,7 +67,7 @@ FROM g;
 -- CUSTOMERS: random values are drawn in the CTE, then shaped in the outer SELECT
 -- (so one random draw drives each derived column consistently).
 -- ---------------------------------------------------------------------------------------------------
-CREATE OR REPLACE TABLE CUSTOMERS AS
+CREATE OR REPLACE TABLE FINCORE_SRC.CORE_BANKING.CUSTOMERS AS
 WITH g AS (
   SELECT ROW_NUMBER() OVER (ORDER BY SEQ4()) AS ID,
          UNIFORM(0, 19, RANDOM())            AS R_FIRST,
@@ -101,7 +112,7 @@ FROM shaped;
 -- ---------------------------------------------------------------------------------------------------
 -- ACCOUNTS
 -- ---------------------------------------------------------------------------------------------------
-CREATE OR REPLACE TABLE ACCOUNTS AS
+CREATE OR REPLACE TABLE FINCORE_SRC.CORE_BANKING.ACCOUNTS AS
 WITH g AS (
   SELECT ROW_NUMBER() OVER (ORDER BY SEQ4()) AS ID,
          UNIFORM(1, 1000000, RANDOM())       AS R_CUST,
@@ -126,7 +137,7 @@ FROM g;
 -- ---------------------------------------------------------------------------------------------------
 -- LOANS
 -- ---------------------------------------------------------------------------------------------------
-CREATE OR REPLACE TABLE LOANS AS
+CREATE OR REPLACE TABLE FINCORE_SRC.CORE_BANKING.LOANS AS
 WITH g AS (
   SELECT ROW_NUMBER() OVER (ORDER BY SEQ4()) AS ID,
          UNIFORM(1, 1000000, RANDOM())       AS R_CUST,
@@ -156,7 +167,7 @@ FROM g;
 -- TRANSACTIONS: 100M rows. No ROW_NUMBER here (it would force a 100M-row sort); SEQ8() gives unique ids.
 -- 94,608,000 seconds = 3 years from 2024-01-01.
 -- ---------------------------------------------------------------------------------------------------
-CREATE OR REPLACE TABLE TRANSACTIONS AS
+CREATE OR REPLACE TABLE FINCORE_SRC.CORE_BANKING.TRANSACTIONS AS
 WITH g AS (
   SELECT SEQ8()                                                                  AS TXN_ID,
          UNIFORM(1, 1500000, RANDOM())                                           AS ACCOUNT_ID,
@@ -181,11 +192,11 @@ SELECT
 FROM g;
 
 -- Quick check
-SELECT 'BRANCHES' AS T, COUNT(*) AS N FROM BRANCHES UNION ALL
-SELECT 'CUSTOMERS', COUNT(*) FROM CUSTOMERS          UNION ALL
-SELECT 'ACCOUNTS', COUNT(*) FROM ACCOUNTS            UNION ALL
-SELECT 'LOANS', COUNT(*) FROM LOANS                  UNION ALL
-SELECT 'TRANSACTIONS', COUNT(*) FROM TRANSACTIONS;
+SELECT 'BRANCHES' AS T, COUNT(*) AS N FROM FINCORE_SRC.CORE_BANKING.BRANCHES UNION ALL
+SELECT 'CUSTOMERS', COUNT(*) FROM FINCORE_SRC.CORE_BANKING.CUSTOMERS          UNION ALL
+SELECT 'ACCOUNTS', COUNT(*) FROM FINCORE_SRC.CORE_BANKING.ACCOUNTS            UNION ALL
+SELECT 'LOANS', COUNT(*) FROM FINCORE_SRC.CORE_BANKING.LOANS                  UNION ALL
+SELECT 'TRANSACTIONS', COUNT(*) FROM FINCORE_SRC.CORE_BANKING.TRANSACTIONS;
 
 -- Drop the temporary seed warehouse (it auto-suspends anyway, but leaving it around invites misuse)
 USE WAREHOUSE FC_ADMIN_WH;     -- created in 01_lab.sql section 1 / 90_fast_forward.sql

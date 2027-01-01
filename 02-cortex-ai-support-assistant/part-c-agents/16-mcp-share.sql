@@ -16,7 +16,7 @@ USE SCHEMA BREWNEST_DB.AGENTS;
    There is no machine to install. The "server" is a list of tools with a web address.
    We leave out two things on purpose: SAVE_NOTE (it writes data) and free SQL.
    ------------------------------------------------------------------------------------- */
-CREATE OR REPLACE MCP SERVER BREWNEST_MCP
+CREATE OR REPLACE MCP SERVER BREWNEST_DB.AGENTS.BREWNEST_MCP
   FROM SPECIFICATION
 $$
 tools:
@@ -49,11 +49,11 @@ tools:
         required: [delivered_date, category]
 $$;
 
-DESCRIBE MCP SERVER BREWNEST_MCP;
+DESCRIBE MCP SERVER BREWNEST_DB.AGENTS.BREWNEST_MCP;
 
 -- Access to the server does NOT include access to its tools. Those grants came in Lessons 8, 12
 -- and 15. CREATE OR REPLACE removes grants on the server, so run this line again after a change.
-GRANT USAGE ON MCP SERVER BREWNEST_MCP TO ROLE BREWNEST_SUPPORT;
+GRANT USAGE ON MCP SERVER BREWNEST_DB.AGENTS.BREWNEST_MCP TO ROLE BREWNEST_SUPPORT;
 
 
 /* -------------------------------------------------------------------------------------

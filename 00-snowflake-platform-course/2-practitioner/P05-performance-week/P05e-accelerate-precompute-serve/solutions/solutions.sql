@@ -1,5 +1,9 @@
 /* P05e solutions: try first, then compare. */
 
+-- Same role as the lab: objects created here must be owned by FR_DATA_ENGINEER, never ACCOUNTADMIN.
+USE ROLE FR_DATA_ENGINEER;
+USE WAREHOUSE FC_PERF_WH;
+
 /* ===== Skip Test answers =====
    1. Run it once, then SELECT SYSTEM$ESTIMATE_QUERY_ACCELERATION('<query_id>'): it says eligible or not, and the
       estimated time per scale factor. Account-wide: SNOWFLAKE.ACCOUNT_USAGE.QUERY_ACCELERATION_ELIGIBLE.

@@ -1,5 +1,9 @@
 /* F02 solutions: try first, then compare. */
 
+-- Same role as the lab: objects created here must be owned by SYSADMIN, never ACCOUNTADMIN.
+USE ROLE SYSADMIN;
+USE WAREHOUSE FC_ADMIN_WH;
+
 -- ===== YOUR TURN 1 =====
 SELECT QUERY_TAG, WAREHOUSE_SIZE,
        ROUND(TOTAL_ELAPSED_TIME / 1000, 1)                        AS ELAPSED_S,

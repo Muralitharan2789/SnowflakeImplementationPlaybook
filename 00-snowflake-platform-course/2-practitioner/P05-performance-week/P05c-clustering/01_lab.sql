@@ -9,7 +9,7 @@ USE SCHEMA FINCORE_RAW.PERF_LAB;
 /* =====================================================================================================
    SECTION 1: The problem: 2024 history in random order (about 1-2 min on XS)
    ===================================================================================================== */
-CREATE OR REPLACE TABLE TXN_2024_RANDOM AS
+CREATE OR REPLACE TABLE FINCORE_RAW.PERF_LAB.TXN_2024_RANDOM AS
 SELECT * FROM FINCORE_SRC.CORE_BANKING.TRANSACTIONS
 WHERE TXN_DATE BETWEEN '2024-01-01' AND '2024-12-31';      -- source is in random order on purpose
 
@@ -32,12 +32,12 @@ SELECT PARSE_JSON(SYSTEM$CLUSTERING_INFORMATION('FINCORE_RAW.PERF_LAB.TXN_2024_R
    VERIFY: SYSTEM$ESTIMATE_AUTOMATIC_CLUSTERING_COSTS is newer; if your account doesn't have it, note
    "no estimate available" and rely on the measured credits in section 6.
    ===================================================================================================== */
-CREATE OR REPLACE TABLE TXN_2024_AUTO CLONE TXN_2024_RANDOM;      -- same random data, zero copy
+CREATE OR REPLACE TABLE FINCORE_RAW.PERF_LAB.TXN_2024_AUTO CLONE FINCORE_RAW.PERF_LAB.TXN_2024_RANDOM;      -- same random data, zero copy
 
 SELECT SYSTEM$ESTIMATE_AUTOMATIC_CLUSTERING_COSTS('FINCORE_RAW.PERF_LAB.TXN_2024_AUTO', '(TXN_DATE)') AS ESTIMATE;  -- VERIFY
 -- Write the estimate (initial clustering + monthly maintenance) in the ADR.
 
-ALTER TABLE TXN_2024_AUTO CLUSTER BY (TXN_DATE);
+ALTER TABLE FINCORE_RAW.PERF_LAB.TXN_2024_AUTO CLUSTER BY (TXN_DATE);
 SHOW TABLES LIKE 'TXN_2024_AUTO' IN SCHEMA FINCORE_RAW.PERF_LAB;  -- cluster_by = LINEAR(TXN_DATE), automatic_clustering = ON
 -- Background clustering usually starts within minutes and can take 15-60 min on 33M rows. Carry on.
 
@@ -46,8 +46,8 @@ SHOW TABLES LIKE 'TXN_2024_AUTO' IN SCHEMA FINCORE_RAW.PERF_LAB;  -- cluster_by 
    SECTION 3: Existing approach: a sorted rewrite (what F03 did)
    ===================================================================================================== */
 ALTER WAREHOUSE FC_PERF_WH SET WAREHOUSE_SIZE = 'MEDIUM';
-CREATE OR REPLACE TABLE TXN_2024_SORTED AS
-SELECT * FROM TXN_2024_RANDOM ORDER BY TXN_DATE, ACCOUNT_ID;
+CREATE OR REPLACE TABLE FINCORE_RAW.PERF_LAB.TXN_2024_SORTED AS
+SELECT * FROM FINCORE_RAW.PERF_LAB.TXN_2024_RANDOM ORDER BY TXN_DATE, ACCOUNT_ID;
 ALTER WAREHOUSE FC_PERF_WH SET WAREHOUSE_SIZE = 'XSMALL';
 -- Note the elapsed time of the CTAS (Query History): that's the warehouse cost of this approach.
 
@@ -87,12 +87,12 @@ SELECT PARSE_JSON(SYSTEM$CLUSTERING_INFORMATION('FINCORE_RAW.PERF_LAB.TXN_2024_S
    A branch system re-sends 2M old 2024 transactions in random order. Load them into BOTH tables.
    Wait until section 6 shows TXN_2024_AUTO has finished its first clustering (average_depth low).
    ===================================================================================================== */
-INSERT INTO TXN_2024_SORTED
+INSERT INTO FINCORE_RAW.PERF_LAB.TXN_2024_SORTED
 SELECT TXN_ID + 2000000000000, ACCOUNT_ID, TXN_TS, TXN_DATE, TXN_TYPE, CHANNEL, AMOUNT, CURRENCY, MERCHANT_CATEGORY
-FROM TXN_2024_RANDOM SAMPLE ROW (6);
-INSERT INTO TXN_2024_AUTO
+FROM FINCORE_RAW.PERF_LAB.TXN_2024_RANDOM SAMPLE ROW (6);
+INSERT INTO FINCORE_RAW.PERF_LAB.TXN_2024_AUTO
 SELECT TXN_ID + 2000000000000, ACCOUNT_ID, TXN_TS, TXN_DATE, TXN_TYPE, CHANNEL, AMOUNT, CURRENCY, MERCHANT_CATEGORY
-FROM TXN_2024_RANDOM SAMPLE ROW (6);
+FROM FINCORE_RAW.PERF_LAB.TXN_2024_RANDOM SAMPLE ROW (6);
 
 -- Pruning after the late load, before any repair
 CALL FINCORE_ADMIN.OPS.MEASURE_QUERY('P05C_SORTED_QD_LATE',

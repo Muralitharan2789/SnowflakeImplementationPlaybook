@@ -53,6 +53,10 @@ A DMF returns **one number**. An **expectation** such as `VALUE = 0` decides whe
 
 ## Walkthrough
 
+Everything is created and owned by `SYSADMIN` (ACT 0 switches to it). Don't build it as `ACCOUNTADMIN`: a later run as
+`SYSADMIN` would fail with "Insufficient privileges". Every name is fully qualified (`DMF_DEMO_DB.DQ.…`), so each
+statement runs on its own. You still pick the warehouse in ACT 0.
+
 Run [01_setup_and_run.sql](01_setup_and_run.sql) from top to bottom, one ACT at a time. Each ACT starts with a box that
 says why it exists and what you should see.
 

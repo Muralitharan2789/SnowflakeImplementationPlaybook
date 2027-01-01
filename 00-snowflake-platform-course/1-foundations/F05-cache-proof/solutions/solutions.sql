@@ -1,5 +1,9 @@
 /* F05 solutions: try first, then compare. */
 
+-- Same role as the lab: objects created here must be owned by SYSADMIN, never ACCOUNTADMIN.
+USE ROLE SYSADMIN;
+USE WAREHOUSE FC_TRANSFORM_WH;
+
 /* ===== YOUR TURN 1: what you should see (check your own measurements!) =====
    A. Different whitespace / case  -> usually NO reuse: the query text must match. BI tools that generate
                                       identical SQL benefit; people typing by hand don't.

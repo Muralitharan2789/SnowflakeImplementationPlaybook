@@ -1,5 +1,9 @@
 /* P05c solutions: try first, then compare. */
 
+-- Same role as the lab: objects created here must be owned by FR_DATA_ENGINEER, never ACCOUNTADMIN.
+USE ROLE FR_DATA_ENGINEER;
+USE WAREHOUSE FC_PERF_WH;
+
 /* ===== Skip Test answers =====
    1. ALTER TABLE t CLUSTER BY (TXN_DATE);      ALTER TABLE t SUSPEND RECLUSTER;   (RESUME RECLUSTER to restart;
       ALTER TABLE t DROP CLUSTERING KEY removes it.)

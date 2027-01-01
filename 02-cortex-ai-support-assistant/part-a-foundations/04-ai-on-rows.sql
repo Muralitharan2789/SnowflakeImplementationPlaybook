@@ -22,7 +22,7 @@ SELECT TICKET_ID, BODY,
          {'label': 'sales',            'description': 'buying, discounts, questions before an order'},
          {'label': 'feedback',         'description': 'thanks or general opinion, no action needed'}
        ]):labels[0]::STRING AS TOPIC
-FROM TICKETS
+FROM BREWNEST_DB.APP.TICKETS
 LIMIT 5;
 
 
@@ -33,7 +33,7 @@ LIMIT 5;
 -- Be exact: a vague prompt like 'a possible safety danger' also matched error codes, double
 -- payments and lost parcels when we tested it. Say what counts and what does not.
 SELECT TICKET_ID, BODY
-FROM TICKETS
+FROM BREWNEST_DB.APP.TICKETS
 WHERE AI_FILTER(PROMPT('The customer reports a product that could physically hurt someone or cause a fire '
                     || '(for example burning, smoke, sparks, electric shock or leaking hot water). '
                     || 'Money, delivery and questions do not count. Message: {0}', BODY));
@@ -41,18 +41,18 @@ WHERE AI_FILTER(PROMPT('The customer reports a product that could physically hur
 
 -- AI_AGG reads many rows and writes one answer.
 SELECT AI_AGG(BODY, 'List the three most common customer problems, one short line each.') AS WEEKLY_SUMMARY
-FROM TICKETS;
+FROM BREWNEST_DB.APP.TICKETS;
 
 
 /* -------------------------------------------------------------------------------------
    STEP 3: BUILD A SCHEDULED BATCH PIPELINE
    A model call costs money, so each ticket is processed only once. NOT EXISTS does that.
    ------------------------------------------------------------------------------------- */
-CREATE TABLE IF NOT EXISTS TICKET_INSIGHTS (
+CREATE TABLE IF NOT EXISTS BREWNEST_DB.APP.TICKET_INSIGHTS (
   TICKET_ID VARCHAR, TOPIC VARCHAR, SENTIMENT VARCHAR, SUMMARY VARCHAR, PROCESSED_AT TIMESTAMP_LTZ
 );
 
-CREATE OR REPLACE TASK ENRICH_TICKETS
+CREATE OR REPLACE TASK BREWNEST_DB.APP.ENRICH_TICKETS
   WAREHOUSE = BREWNEST_WH
   SCHEDULE = 'USING CRON 0 6 * * * UTC'           -- every day at 06:00 UTC
 AS
@@ -72,7 +72,7 @@ FROM BREWNEST_DB.APP.TICKETS T
 WHERE NOT EXISTS (SELECT 1 FROM BREWNEST_DB.APP.TICKET_INSIGHTS I WHERE I.TICKET_ID = T.TICKET_ID);
 
 -- A new task is switched off. EXECUTE TASK runs it once, now, without starting the schedule.
-EXECUTE TASK ENRICH_TICKETS;
+EXECUTE TASK BREWNEST_DB.APP.ENRICH_TICKETS;
 
 
 /* -------------------------------------------------------------------------------------
@@ -80,18 +80,18 @@ EXECUTE TASK ENRICH_TICKETS;
    Wait about a minute, then run these.
    ------------------------------------------------------------------------------------- */
 SELECT STATE, ERROR_MESSAGE, SCHEDULED_TIME
-FROM TABLE(INFORMATION_SCHEMA.TASK_HISTORY(TASK_NAME => 'ENRICH_TICKETS'))
+FROM TABLE(BREWNEST_DB.INFORMATION_SCHEMA.TASK_HISTORY(TASK_NAME => 'ENRICH_TICKETS'))
 ORDER BY SCHEDULED_TIME DESC LIMIT 3;
 
-SELECT * FROM TICKET_INSIGHTS ORDER BY TICKET_ID;            -- Expected: 12 rows
+SELECT * FROM BREWNEST_DB.APP.TICKET_INSIGHTS ORDER BY TICKET_ID;            -- Expected: 12 rows
 
 SELECT TOPIC, SENTIMENT, COUNT(*) AS TICKETS                 -- AI output is now normal data
-FROM TICKET_INSIGHTS GROUP BY ALL ORDER BY TICKETS DESC;
+FROM BREWNEST_DB.APP.TICKET_INSIGHTS GROUP BY ALL ORDER BY TICKETS DESC;
 
 -- Prove that old rows are not paid for twice: add one ticket, run again, count again.
-INSERT INTO TICKETS SELECT 'T-13', 'C-100', CURRENT_TIMESTAMP()::TIMESTAMP_NTZ, 'Does the Milk Frother work with oat milk?'
-WHERE NOT EXISTS (SELECT 1 FROM TICKETS WHERE TICKET_ID = 'T-13');
-EXECUTE TASK ENRICH_TICKETS;
+INSERT INTO BREWNEST_DB.APP.TICKETS SELECT 'T-13', 'C-100', CURRENT_TIMESTAMP()::TIMESTAMP_NTZ, 'Does the Milk Frother work with oat milk?'
+WHERE NOT EXISTS (SELECT 1 FROM BREWNEST_DB.APP.TICKETS WHERE TICKET_ID = 'T-13');
+EXECUTE TASK BREWNEST_DB.APP.ENRICH_TICKETS;
 -- After a minute: 13 rows, and only T-13 has a new PROCESSED_AT.
 
 -- Optional: ALTER TASK ENRICH_TICKETS RESUME;  starts the daily schedule. SUSPEND stops it.

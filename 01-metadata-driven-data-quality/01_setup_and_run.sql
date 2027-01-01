@@ -91,17 +91,22 @@
                      mirrors production, where one governance schema watches many data schemas.
    EXPECT   "Statement executed successfully" for each line. Cleanup later is one DROP DATABASE.
    ===================================================================================== */
--- One-time grants (run as ACCOUNTADMIN if your role doesn't have them yet).
+-- OWNER ROLE: everything in this demo is created and owned by SYSADMIN. Never build it as ACCOUNTADMIN:
+-- ACCOUNTADMIN-owned objects are invisible to SYSADMIN, and a later run fails with "Insufficient privileges".
+-- One-time grants (run as ACCOUNTADMIN if SYSADMIN doesn't have them yet).
 --   EXECUTE DATA METRIC FUNCTION   lets the role's tables run DMFs on Snowflake's serverless compute
 --   SNOWFLAKE.DATA_METRIC_USER     lets the role use the system DMFs in SNOWFLAKE.CORE
 --   DATA_QUALITY_MONITORING_VIEWER lets the role read Snowflake's native DQ results (ACT 12)
 -- USE ROLE ACCOUNTADMIN;
--- GRANT EXECUTE DATA METRIC FUNCTION ON ACCOUNT TO ROLE <your_role>;                 -- run DMFs (serverless)
--- GRANT DATABASE ROLE SNOWFLAKE.DATA_METRIC_USER TO ROLE <your_role>;                -- use the system DMFs
--- GRANT APPLICATION ROLE SNOWFLAKE.DATA_QUALITY_MONITORING_VIEWER TO ROLE <your_role>; -- read native results
--- USE ROLE <your_role>;
+-- GRANT EXECUTE DATA METRIC FUNCTION ON ACCOUNT TO ROLE SYSADMIN;                 -- run DMFs (serverless)
+-- GRANT DATABASE ROLE SNOWFLAKE.DATA_METRIC_USER TO ROLE SYSADMIN;                -- use the system DMFs
+-- GRANT APPLICATION ROLE SNOWFLAKE.DATA_QUALITY_MONITORING_VIEWER TO ROLE SYSADMIN; -- read native results
+-- If an earlier run created DMF_DEMO_DB as ACCOUNTADMIN, repair it once:
+-- GRANT OWNERSHIP ON DATABASE DMF_DEMO_DB TO ROLE SYSADMIN COPY CURRENT GRANTS;
+-- GRANT OWNERSHIP ON ALL SCHEMAS IN DATABASE DMF_DEMO_DB TO ROLE SYSADMIN COPY CURRENT GRANTS;
+USE ROLE SYSADMIN;
 
--- USE WAREHOUSE <your_warehouse>;   -- XS is enough; SMALL makes ACT 1 faster
+-- USE WAREHOUSE <your_warehouse>;   -- any warehouse SYSADMIN can use. XS is enough; SMALL makes ACT 1 faster
 
 CREATE DATABASE IF NOT EXISTS DMF_DEMO_DB;
 CREATE SCHEMA IF NOT EXISTS DMF_DEMO_DB.SALES;   -- the monitored data (what a business domain owns)
@@ -233,7 +238,7 @@ ORDER BY ROW_COUNT DESC;
          ON (O_CUSTKEY, TABLE(DMF_DEMO_DB.SALES.DIM_CUSTOMER(C_CUSTKEY)))
          EXPECTATION ORD_CUSTOMER_FK (VALUE = 0);
    You never write that statement yourself. */
-CREATE OR REPLACE TABLE DQ.DQ_RULES (
+CREATE OR REPLACE TABLE DMF_DEMO_DB.DQ.DQ_RULES (
   RULE_ID          STRING NOT NULL,              -- unique and identifier-safe: also the expectation name
   RULE_NAME        STRING NOT NULL,              -- business-readable name
   DQ_DIMENSION     STRING,                       -- Completeness | Uniqueness | Validity | Integrity | Consistency | Timeliness | Volume
@@ -270,20 +275,20 @@ CREATE OR REPLACE TABLE DQ.DQ_RULES (
 -- their results show in Snowsight's Data Quality tab. RUN_DQ_CHECKS is the "check now" button.
 -- Cost note: scheduled DMFs use serverless credits until the tables are dropped, so run the cleanup
 -- script when you're done with the demo.
-CREATE OR REPLACE TABLE DQ.DQ_TABLE_SCHEDULE (
+CREATE OR REPLACE TABLE DMF_DEMO_DB.DQ.DQ_TABLE_SCHEDULE (
   DATABASE_NAME STRING DEFAULT 'DMF_DEMO_DB',
   SCHEMA_NAME   STRING DEFAULT 'SALES',
   TABLE_NAME    STRING NOT NULL,
   DMF_SCHEDULE  STRING NOT NULL
 );
-INSERT INTO DQ.DQ_TABLE_SCHEDULE (TABLE_NAME, DMF_SCHEDULE) VALUES
+INSERT INTO DMF_DEMO_DB.DQ.DQ_TABLE_SCHEDULE (TABLE_NAME, DMF_SCHEDULE) VALUES
   ('STG_VENDOR_FEED', 'TRIGGER_ON_CHANGES'),                    -- checked the moment a new file lands
   ('FACT_LINEITEM',   'USING CRON 0 2 * * * Asia/Kolkata');     -- the big fact: once a night
 
 -- Every measurement, every run (history, audit, trends). Errors are logged too, never dropped.
 -- One row per rule per run, tied together by RUN_ID. Columns are copied from DQ_RULES at run time,
 -- so history stays readable even if a rule is renamed or deleted later.
-CREATE OR REPLACE TABLE DQ.DQ_RESULTS (
+CREATE OR REPLACE TABLE DMF_DEMO_DB.DQ.DQ_RESULTS (
   RUN_ID STRING, RULE_ID STRING, RULE_NAME STRING,
   DATABASE_NAME STRING, SCHEMA_NAME STRING, TABLE_NAME STRING,
   DQ_DIMENSION STRING, SEVERITY STRING, METRIC_NAME STRING,
@@ -294,7 +299,7 @@ CREATE OR REPLACE TABLE DQ.DQ_RESULTS (
 );
 
 -- Only what someone must act on, worded for humans.
-CREATE OR REPLACE TABLE DQ.DQ_ALERTS (
+CREATE OR REPLACE TABLE DMF_DEMO_DB.DQ.DQ_ALERTS (
   ALERT_ID STRING DEFAULT UUID_STRING(), RUN_ID STRING, RULE_ID STRING, SEVERITY STRING,
   TABLE_NAME STRING, STATUS STRING, METRIC_VALUE FLOAT, ALERT_MESSAGE STRING,
   CREATED_AT TIMESTAMP_LTZ DEFAULT CURRENT_TIMESTAMP(),
@@ -302,7 +307,7 @@ CREATE OR REPLACE TABLE DQ.DQ_ALERTS (
 );
 
 -- One row per run: who/what triggered it and the outcome.
-CREATE OR REPLACE TABLE DQ.DQ_RUN_LOG (
+CREATE OR REPLACE TABLE DMF_DEMO_DB.DQ.DQ_RUN_LOG (
   RUN_ID STRING, TRIGGERED_BY STRING, STARTED_AT TIMESTAMP_LTZ, FINISHED_AT TIMESTAMP_LTZ,
   RULES_EVALUATED NUMBER, PASSED NUMBER, ISSUES NUMBER, ERRORS NUMBER
 );
@@ -310,7 +315,7 @@ CREATE OR REPLACE TABLE DQ.DQ_RUN_LOG (
 -- Demo only: the defects we plant in ACT 8 and the result we expect, so the demo can PROVE detection.
 -- INJECTED_AT lets VW_DQ_DETECTION_PROOF pick "the first run after the defect landed".
 -- In production you would not have this table: nobody plants defects on purpose.
-CREATE OR REPLACE TABLE DQ.DQ_DEFECT_LEDGER (
+CREATE OR REPLACE TABLE DMF_DEMO_DB.DQ.DQ_DEFECT_LEDGER (
   SCENARIO_ID STRING, RULE_ID STRING, DEFECT_DESCRIPTION STRING,
   ROWS_INJECTED NUMBER, EXPECTED_METRIC NUMBER, EXPECTED_STATUS STRING,
   INJECTED_AT TIMESTAMP_LTZ DEFAULT CURRENT_TIMESTAMP()
@@ -325,7 +330,7 @@ CREATE OR REPLACE TABLE DQ.DQ_DEFECT_LEDGER (
 --                          Attached ON (L_SHIPDATE, L_RECEIPTDATE), so SHIP_DATE = L_SHIPDATE.
 --   RETURNS NUMBER         by convention, the number of bad rows: 0 = healthy
 -- Built-in DMFs cover most needs; write a custom one only for a business rule they can't express.
-CREATE OR REPLACE DATA METRIC FUNCTION DQ.DQ_RECEIPT_BEFORE_SHIP(
+CREATE OR REPLACE DATA METRIC FUNCTION DMF_DEMO_DB.DQ.DQ_RECEIPT_BEFORE_SHIP(
   T TABLE(SHIP_DATE DATE, RECEIPT_DATE DATE))
 RETURNS NUMBER
 AS 'SELECT COUNT_IF(RECEIPT_DATE < SHIP_DATE) FROM T';
@@ -364,7 +369,7 @@ AS 'SELECT COUNT_IF(RECEIPT_DATE < SHIP_DATE) FROM T';
    Returns e.g. "Attached: 19. Detached: 0. Errors: none". Safe to call any time: with nothing to do
    it returns "Attached: 0. Detached: 0". */
 
-CREATE OR REPLACE PROCEDURE DQ.SYNC_DQ_RULES()
+CREATE OR REPLACE PROCEDURE DMF_DEMO_DB.DQ.SYNC_DQ_RULES()
 RETURNS STRING LANGUAGE JAVASCRIPT EXECUTE AS CALLER AS
 $$
 const FW = 'DMF_DEMO_DB.DQ';                 // where rules, results and custom DMFs live
@@ -511,7 +516,7 @@ $$;
         that includes severity and business impact.
      6. Stamp LAST_RUN_AT on the rules and close the run log row with the totals.
    Returns e.g. "Run 3f2a... | Rules: 19 | Pass: 4 | Issues: 15 | Errors: 0". */
-CREATE OR REPLACE PROCEDURE DQ.RUN_DQ_CHECKS(TRIGGERED_BY STRING DEFAULT 'MANUAL')
+CREATE OR REPLACE PROCEDURE DMF_DEMO_DB.DQ.RUN_DQ_CHECKS(TRIGGERED_BY STRING DEFAULT 'MANUAL')
 RETURNS STRING LANGUAGE JAVASCRIPT EXECUTE AS CALLER AS
 $$
 const FW = 'DMF_DEMO_DB.DQ';
@@ -559,7 +564,7 @@ for (const [fq, rules] of byTable) {
     let status, value = null, err = null;
     const hit = found.get(String(r.RULE_ID).toUpperCase());   // unquoted names are stored upper case
     if (tableError)  { status = 'ERROR'; err = 'Table evaluation failed: ' + tableError; }
-    else if (!hit)   { status = 'ERROR'; err = 'Expectation not found on the table. Was the table replaced? Run DQ.SYNC_DQ_RULES() after resetting APPLIED_FLAG.'; }
+    else if (!hit)   { status = 'ERROR'; err = 'Expectation not found on the table. Was the table replaced? Run DMF_DEMO_DB.DQ.SYNC_DQ_RULES() after resetting APPLIED_FLAG.'; }
     else {
       value = (hit.value === null || hit.value === undefined) ? null : Number(hit.value);
       if (value !== null && isNaN(value)) value = null;
@@ -602,7 +607,7 @@ $$;
      REFERENTIAL                           child rows with NOT EXISTS a matching parent (anti-join)
      table-level metrics (ROW_COUNT, FRESHNESS)  no single rows to list; returns an explanation
    MAX_ROWS caps the output (default 1000). */
-CREATE OR REPLACE PROCEDURE DQ.DQ_FAILED_ROWS_SQL(RULE_ID STRING, MAX_ROWS FLOAT DEFAULT 1000)
+CREATE OR REPLACE PROCEDURE DMF_DEMO_DB.DQ.DQ_FAILED_ROWS_SQL(RULE_ID STRING, MAX_ROWS FLOAT DEFAULT 1000)
 RETURNS STRING LANGUAGE JAVASCRIPT EXECUTE AS CALLER AS
 $$
 const FW = 'DMF_DEMO_DB.DQ';
@@ -658,8 +663,8 @@ $$;
      1. CALL the JavaScript procedure, which returns the query text.
      2. Read that text from the CALL's result with RESULT_SCAN(LAST_QUERY_ID()).
      3. EXECUTE IMMEDIATE the query into a RESULTSET and return it as a table.
-   Usage: CALL DQ.DQ_FAILED_ROWS('ORD_CUSTOMER_FK'); */
-CREATE OR REPLACE PROCEDURE DQ.DQ_FAILED_ROWS(RULE_ID STRING)
+   Usage: CALL DMF_DEMO_DB.DQ.DQ_FAILED_ROWS('ORD_CUSTOMER_FK'); */
+CREATE OR REPLACE PROCEDURE DMF_DEMO_DB.DQ.DQ_FAILED_ROWS(RULE_ID STRING)
 RETURNS TABLE()
 LANGUAGE SQL EXECUTE AS CALLER AS
 $$
@@ -696,7 +701,7 @@ $$;
 --     function the way HAVING filters on an aggregate.)
 --   * LEFT JOIN from DQ_RULES so a rule that has never run still appears, as NOT_RUN.
 --   * Only ACTIVE rules are shown; switched-off rules drop out of every report.
-CREATE OR REPLACE VIEW DQ.VW_DQ_LATEST AS
+CREATE OR REPLACE VIEW DMF_DEMO_DB.DQ.VW_DQ_LATEST AS
 SELECT r.RULE_ID, r.RULE_NAME, r.DQ_DIMENSION, r.SEVERITY, r.OWNER,
        r.DATABASE_NAME, r.SCHEMA_NAME, r.TABLE_NAME, r.COLUMN_NAMES, r.CHECK_TYPE, r.EXPECTATION,
        x.METRIC_VALUE                      AS METRIC_COUNT,
@@ -704,9 +709,9 @@ SELECT r.RULE_ID, r.RULE_NAME, r.DQ_DIMENSION, r.SEVERITY, r.OWNER,
        COALESCE(x.STATUS, 'NOT_RUN')       AS QUALITY_STATUS,      -- PASS | ISSUE | ERROR | NOT_RUN
        x.ERROR_MESSAGE,
        r.BUSINESS_IMPACT
-FROM DQ.DQ_RULES r
+FROM DMF_DEMO_DB.DQ.DQ_RULES r
 LEFT JOIN (
-  SELECT * FROM DQ.DQ_RESULTS
+  SELECT * FROM DMF_DEMO_DB.DQ.DQ_RESULTS
   QUALIFY ROW_NUMBER() OVER (PARTITION BY RULE_ID ORDER BY MEASUREMENT_TIME DESC) = 1
 ) x ON x.RULE_ID = r.RULE_ID
 WHERE r.ACTIVE_FLAG = 'Y';
@@ -719,7 +724,7 @@ WHERE r.ACTIVE_FLAG = 'Y';
 --                         while the plain score says 75%.
 --   GROUPING SETS ((TABLE_NAME), ()) produces one row per table PLUS one grand-total row (where
 --   TABLE_NAME is NULL), which COALESCE labels '** ALL TABLES **'.
-CREATE OR REPLACE VIEW DQ.VW_DQ_SCORECARD AS
+CREATE OR REPLACE VIEW DMF_DEMO_DB.DQ.VW_DQ_SCORECARD AS
 SELECT COALESCE(TABLE_NAME, '** ALL TABLES **')                       AS TABLE_NAME,
        COUNT(*)                                                         AS RULES,
        COUNT_IF(QUALITY_STATUS = 'PASS')                                AS PASSED,
@@ -731,37 +736,37 @@ SELECT COALESCE(TABLE_NAME, '** ALL TABLES **')                       AS TABLE_N
        ROUND(100 * SUM(IFF(QUALITY_STATUS = 'PASS', SEVERITY_WEIGHT, 0))
              / NULLIF(SUM(IFF(QUALITY_STATUS IN ('PASS', 'ISSUE'), SEVERITY_WEIGHT, 0)), 0), 1) AS WEIGHTED_SCORE_PCT
 FROM (SELECT *, DECODE(SEVERITY, 'CRITICAL', 4, 'HIGH', 3, 'MEDIUM', 2, 1) AS SEVERITY_WEIGHT
-      FROM DQ.VW_DQ_LATEST)
+      FROM DMF_DEMO_DB.DQ.VW_DQ_LATEST)
 GROUP BY GROUPING SETS ((TABLE_NAME), ());
 
 -- Same scorecard by DQ dimension (the language data governance teams use): e.g. "Integrity 33%"
 -- tells business stakeholders the problem is broken relationships, not missing values.
-CREATE OR REPLACE VIEW DQ.VW_DQ_BY_DIMENSION AS
+CREATE OR REPLACE VIEW DMF_DEMO_DB.DQ.VW_DQ_BY_DIMENSION AS
 SELECT DQ_DIMENSION,
        COUNT(*)                            AS RULES,
        COUNT_IF(QUALITY_STATUS = 'PASS')   AS PASSED,
        COUNT_IF(QUALITY_STATUS = 'ISSUE')  AS ISSUES,
        ROUND(100 * COUNT_IF(QUALITY_STATUS = 'PASS')
              / NULLIF(COUNT_IF(QUALITY_STATUS IN ('PASS', 'ISSUE')), 0), 1) AS DQ_SCORE_PCT
-FROM DQ.VW_DQ_LATEST
+FROM DMF_DEMO_DB.DQ.VW_DQ_LATEST
 GROUP BY DQ_DIMENSION;
 
 -- Score per run over time (shows the dip after the bad load and the recovery after the fix).
 -- Reads DQ_RUN_LOG, whose totals RUN_DQ_CHECKS writes when a run finishes; unfinished runs are skipped.
-CREATE OR REPLACE VIEW DQ.VW_DQ_TREND AS
+CREATE OR REPLACE VIEW DMF_DEMO_DB.DQ.VW_DQ_TREND AS
 SELECT RUN_ID, TRIGGERED_BY, STARTED_AT, RULES_EVALUATED, PASSED, ISSUES, ERRORS,
        ROUND(100 * PASSED / NULLIF(PASSED + ISSUES, 0), 1) AS DQ_SCORE_PCT
-FROM DQ.DQ_RUN_LOG
+FROM DMF_DEMO_DB.DQ.DQ_RUN_LOG
 WHERE FINISHED_AT IS NOT NULL;
 
 -- Alerts from the most recent run only (the "inbox"). Older alerts stay in DQ_ALERTS for history.
 -- Setting ACKNOWLEDGED_AT on an alert (a steward saying "I'm on it") removes it from this view:
 --   UPDATE DQ.DQ_ALERTS SET ACKNOWLEDGED_BY = CURRENT_USER(), ACKNOWLEDGED_AT = CURRENT_TIMESTAMP()
 --   WHERE ALERT_ID = '<id>';
-CREATE OR REPLACE VIEW DQ.VW_DQ_OPEN_ALERTS AS
+CREATE OR REPLACE VIEW DMF_DEMO_DB.DQ.VW_DQ_OPEN_ALERTS AS
 SELECT a.SEVERITY, a.TABLE_NAME, a.RULE_ID, a.STATUS, a.METRIC_VALUE, a.ALERT_MESSAGE, a.CREATED_AT
-FROM DQ.DQ_ALERTS a
-WHERE a.RUN_ID = (SELECT RUN_ID FROM DQ.DQ_RUN_LOG WHERE FINISHED_AT IS NOT NULL
+FROM DMF_DEMO_DB.DQ.DQ_ALERTS a
+WHERE a.RUN_ID = (SELECT RUN_ID FROM DMF_DEMO_DB.DQ.DQ_RUN_LOG WHERE FINISHED_AT IS NOT NULL
                   ORDER BY STARTED_AT DESC LIMIT 1)
   AND a.ACKNOWLEDGED_AT IS NULL;
 
@@ -772,7 +777,7 @@ WHERE a.RUN_ID = (SELECT RUN_ID FROM DQ.DQ_RUN_LOG WHERE FINISHED_AT IS NOT NULL
 --   CAUGHT, COUNT DIFFERS   the rule fired as expected but with a different number: investigate
 --   MISSED                  the status is wrong (a defect not caught, or a false alarm on a control)
 --   NOT RUN YET             no run since the defect was planted (D16 until ACT 10)
-CREATE OR REPLACE VIEW DQ.VW_DQ_DETECTION_PROOF AS
+CREATE OR REPLACE VIEW DMF_DEMO_DB.DQ.VW_DQ_DETECTION_PROOF AS
 SELECT d.SCENARIO_ID, d.RULE_ID, r.RULE_NAME, d.DEFECT_DESCRIPTION,
        d.ROWS_INJECTED, d.EXPECTED_METRIC, f.METRIC_VALUE AS DETECTED_METRIC,
        d.EXPECTED_STATUS, f.STATUS AS DETECTED_STATUS,
@@ -781,12 +786,12 @@ SELECT d.SCENARIO_ID, d.RULE_ID, r.RULE_NAME, d.DEFECT_DESCRIPTION,
             WHEN d.EXPECTED_METRIC IS NOT NULL
              AND f.METRIC_VALUE <> d.EXPECTED_METRIC THEN 'CAUGHT, COUNT DIFFERS'
             ELSE 'MATCH' END                         AS VERDICT
-FROM DQ.DQ_DEFECT_LEDGER d
-LEFT JOIN DQ.DQ_RULES r ON r.RULE_ID = d.RULE_ID
+FROM DMF_DEMO_DB.DQ.DQ_DEFECT_LEDGER d
+LEFT JOIN DMF_DEMO_DB.DQ.DQ_RULES r ON r.RULE_ID = d.RULE_ID
 LEFT JOIN (
   SELECT l.SCENARIO_ID, l.RULE_ID, x.METRIC_VALUE, x.STATUS
-  FROM DQ.DQ_DEFECT_LEDGER l
-  JOIN DQ.DQ_RESULTS x ON x.RULE_ID = l.RULE_ID AND x.MEASUREMENT_TIME >= l.INJECTED_AT
+  FROM DMF_DEMO_DB.DQ.DQ_DEFECT_LEDGER l
+  JOIN DMF_DEMO_DB.DQ.DQ_RESULTS x ON x.RULE_ID = l.RULE_ID AND x.MEASUREMENT_TIME >= l.INJECTED_AT
   QUALIFY ROW_NUMBER() OVER (PARTITION BY l.SCENARIO_ID, l.RULE_ID ORDER BY x.MEASUREMENT_TIME) = 1
 ) f ON f.SCENARIO_ID = d.SCENARIO_ID AND f.RULE_ID = d.RULE_ID;
 
@@ -814,7 +819,7 @@ LEFT JOIN (
 --   FRESHNESS            seconds since the newest LOAD_TS (86400 = 24 hours)
 -- DRILLDOWN_FILTER is only needed where Snowflake's row finder (SYSTEM$DATA_METRIC_SCAN) does not
 -- support the DMF; it tells DQ_FAILED_ROWS how to list the bad rows.
-INSERT INTO DQ.DQ_RULES (RULE_ID, RULE_NAME, DQ_DIMENSION, SEVERITY, OWNER, TABLE_NAME, COLUMN_NAMES,
+INSERT INTO DMF_DEMO_DB.DQ.DQ_RULES (RULE_ID, RULE_NAME, DQ_DIMENSION, SEVERITY, OWNER, TABLE_NAME, COLUMN_NAMES,
                          CHECK_TYPE, DMF_NAME, EXPECTATION, DRILLDOWN_FILTER, BUSINESS_IMPACT) VALUES
  ('CUST_PK_UNIQUE',        'Customer key is unique',                  'Uniqueness',   'CRITICAL', 'Customer MDM',     'DIM_CUSTOMER',    'C_CUSTKEY',
   'SYSTEM', 'DUPLICATE_COUNT',     'VALUE = 0',       NULL,
@@ -846,7 +851,7 @@ INSERT INTO DQ.DQ_RULES (RULE_ID, RULE_NAME, DQ_DIMENSION, SEVERITY, OWNER, TABL
 
 -- Domain (allowed values) checks. RULE_ARG is the condition a GOOD row satisfies; Snowflake counts
 -- the rows where it is false. Comparisons are case-sensitive ('building' is not 'BUILDING').
-INSERT INTO DQ.DQ_RULES (RULE_ID, RULE_NAME, DQ_DIMENSION, SEVERITY, OWNER, TABLE_NAME, COLUMN_NAMES,
+INSERT INTO DMF_DEMO_DB.DQ.DQ_RULES (RULE_ID, RULE_NAME, DQ_DIMENSION, SEVERITY, OWNER, TABLE_NAME, COLUMN_NAMES,
                          CHECK_TYPE, RULE_ARG, BUSINESS_IMPACT) VALUES
  ('CUST_SEGMENT_DOMAIN', 'Market segment is a known value', 'Validity', 'MEDIUM', 'Sales ops', 'DIM_CUSTOMER', 'C_MKTSEGMENT',
   'ACCEPTED_VALUES', 'C_MKTSEGMENT IN (''AUTOMOBILE'',''BUILDING'',''FURNITURE'',''HOUSEHOLD'',''MACHINERY'')',
@@ -859,7 +864,7 @@ INSERT INTO DQ.DQ_RULES (RULE_ID, RULE_NAME, DQ_DIMENSION, SEVERITY, OWNER, TABL
 -- REGEXP_LIKE must match the WHOLE value, so '[0-9]{2}-[0-9]{3}-[0-9]{3}-[0-9]{4}' accepts
 -- 25-989-741-2988 and rejects 259897412988, +25-989-741-2988 and 25-989-741-XXXX.
 -- [0-9] is used instead of \d to avoid backslash escaping inside SQL strings.
-INSERT INTO DQ.DQ_RULES (RULE_ID, RULE_NAME, DQ_DIMENSION, SEVERITY, OWNER, TABLE_NAME, COLUMN_NAMES,
+INSERT INTO DMF_DEMO_DB.DQ.DQ_RULES (RULE_ID, RULE_NAME, DQ_DIMENSION, SEVERITY, OWNER, TABLE_NAME, COLUMN_NAMES,
                          CHECK_TYPE, RULE_ARG, BUSINESS_IMPACT) VALUES
  ('CUST_PHONE_FORMAT', 'Customer phone matches NN-NNN-NNN-NNNN', 'Validity', 'HIGH', 'CRM team', 'DIM_CUSTOMER', 'C_PHONE',
   'PATTERN', '[0-9]{2}-[0-9]{3}-[0-9]{3}-[0-9]{4}',
@@ -870,7 +875,7 @@ INSERT INTO DQ.DQ_RULES (RULE_ID, RULE_NAME, DQ_DIMENSION, SEVERITY, OWNER, TABL
 -- disappear from every report that uses an inner join. COLUMN_NAMES are the child's key columns,
 -- REF_TABLE / REF_COLUMNS the parent's, in the same order. LI_PARTSUPP_FK uses two columns: each key
 -- can be valid on its own while the PAIR is not (a real part from a real supplier with no contract).
-INSERT INTO DQ.DQ_RULES (RULE_ID, RULE_NAME, DQ_DIMENSION, SEVERITY, OWNER, TABLE_NAME, COLUMN_NAMES,
+INSERT INTO DMF_DEMO_DB.DQ.DQ_RULES (RULE_ID, RULE_NAME, DQ_DIMENSION, SEVERITY, OWNER, TABLE_NAME, COLUMN_NAMES,
                          CHECK_TYPE, REF_TABLE, REF_COLUMNS, BUSINESS_IMPACT) VALUES
  ('ORD_CUSTOMER_FK', 'Every order belongs to a known customer',      'Integrity', 'CRITICAL', 'Order management', 'FACT_ORDERS',   'O_CUSTKEY',
   'REFERENTIAL', 'DIM_CUSTOMER', 'C_CUSTKEY',
@@ -893,7 +898,7 @@ INSERT INTO DQ.DQ_RULES (RULE_ID, RULE_NAME, DQ_DIMENSION, SEVERITY, OWNER, TABL
 
 -- A hand-written CUSTOM DMF (two-column business rule, created in ACT 2). COLUMN_NAMES are passed to
 -- the DMF in this order, matching its TABLE(SHIP_DATE, RECEIPT_DATE) signature.
-INSERT INTO DQ.DQ_RULES (RULE_ID, RULE_NAME, DQ_DIMENSION, SEVERITY, OWNER, TABLE_NAME, COLUMN_NAMES,
+INSERT INTO DMF_DEMO_DB.DQ.DQ_RULES (RULE_ID, RULE_NAME, DQ_DIMENSION, SEVERITY, OWNER, TABLE_NAME, COLUMN_NAMES,
                          CHECK_TYPE, DMF_NAME, DRILLDOWN_FILTER, BUSINESS_IMPACT) VALUES
  ('LI_RECEIPT_AFTER_SHIP', 'Goods are received on or after ship date', 'Consistency', 'MEDIUM', 'Logistics', 'FACT_LINEITEM',
   'L_SHIPDATE, L_RECEIPTDATE', 'CUSTOM', 'DQ_RECEIPT_BEFORE_SHIP', 'L_RECEIPTDATE < L_SHIPDATE',
@@ -901,11 +906,11 @@ INSERT INTO DQ.DQ_RULES (RULE_ID, RULE_NAME, DQ_DIMENSION, SEVERITY, OWNER, TABL
 
 -- GUARD: RULE_ID must be unique (it is the expectation name and the key every procedure uses), but
 -- Snowflake does not enforce primary keys. This must return ZERO rows.
-SELECT RULE_ID, COUNT(*) AS N FROM DQ.DQ_RULES GROUP BY RULE_ID HAVING COUNT(*) > 1;
+SELECT RULE_ID, COUNT(*) AS N FROM DMF_DEMO_DB.DQ.DQ_RULES GROUP BY RULE_ID HAVING COUNT(*) > 1;
 
 -- SHOW ON SCREEN: this is the entire data quality configuration.
 SELECT RULE_ID, RULE_NAME, DQ_DIMENSION, SEVERITY, OWNER, TABLE_NAME, COLUMN_NAMES, CHECK_TYPE, EXPECTATION
-FROM DQ.DQ_RULES ORDER BY DQ_DIMENSION, TABLE_NAME, RULE_ID;
+FROM DMF_DEMO_DB.DQ.DQ_RULES ORDER BY DQ_DIMENSION, TABLE_NAME, RULE_ID;
 
 
 /* =====================================================================================
@@ -922,19 +927,19 @@ FROM DQ.DQ_RULES ORDER BY DQ_DIMENSION, TABLE_NAME, RULE_ID;
    IF NOT   Read LAST_ERROR. Typical causes: missing grants (ACT 0), Standard edition, or a DMF name
             Snowflake doesn't recognise. Fix the row and call SYNC again: it only retries pending rules.
    ===================================================================================== */
-CALL DQ.SYNC_DQ_RULES();          -- expect "Attached: 19. Detached: 0. Errors: none". A second call attaches 0.
+CALL DMF_DEMO_DB.DQ.SYNC_DQ_RULES();          -- expect "Attached: 19. Detached: 0. Errors: none". A second call attaches 0.
 
 -- If anything failed, the reason is stored on the rule:
-SELECT RULE_ID, APPLIED_FLAG, RESOLVED_DMF, LAST_ERROR FROM DQ.DQ_RULES ORDER BY APPLIED_FLAG, RULE_ID;
+SELECT RULE_ID, APPLIED_FLAG, RESOLVED_DMF, LAST_ERROR FROM DMF_DEMO_DB.DQ.DQ_RULES ORDER BY APPLIED_FLAG, RULE_ID;
 
 -- SHOW ON SCREEN: Snowflake itself now owns these checks. Not our scripts: the platform's metadata.
 -- 1) Which DMFs are attached to the biggest table, with their arguments and schedule:
 SELECT *
-FROM TABLE(INFORMATION_SCHEMA.DATA_METRIC_FUNCTION_REFERENCES(
+FROM TABLE(DMF_DEMO_DB.INFORMATION_SCHEMA.DATA_METRIC_FUNCTION_REFERENCES(
   REF_ENTITY_NAME => 'DMF_DEMO_DB.SALES.FACT_LINEITEM', REF_ENTITY_DOMAIN => 'TABLE'));
 
 -- 2) The pass/fail expectations Snowflake stored for them (named after our RULE_IDs):
-SELECT * FROM TABLE(INFORMATION_SCHEMA.DATA_METRIC_FUNCTION_EXPECTATIONS(
+SELECT * FROM TABLE(DMF_DEMO_DB.INFORMATION_SCHEMA.DATA_METRIC_FUNCTION_EXPECTATIONS(
   REF_ENTITY_NAME => 'DMF_DEMO_DB.SALES.FACT_LINEITEM', REF_ENTITY_DOMAIN => 'TABLE'));
 
 -- Then in Snowsight: Catalog > Database Explorer > DMF_DEMO_DB > SALES > FACT_LINEITEM > "Data Quality" tab,
@@ -950,10 +955,10 @@ SELECT * FROM TABLE(INFORMATION_SCHEMA.DATA_METRIC_FUNCTION_EXPECTATIONS(
             scan 6M order lines). Scorecard 100% for every table and every dimension.
    IF NOT   Look at VW_DQ_LATEST for ERROR rows and their ERROR_MESSAGE.
    ===================================================================================== */
-CALL DQ.RUN_DQ_CHECKS('BASELINE');   -- expect Rules: 19 | Pass: 19 | Issues: 0 | Errors: 0
+CALL DMF_DEMO_DB.DQ.RUN_DQ_CHECKS('BASELINE');   -- expect Rules: 19 | Pass: 19 | Issues: 0 | Errors: 0
 
-SELECT * FROM DQ.VW_DQ_SCORECARD ORDER BY RULES DESC;    -- 100% everywhere
-SELECT * FROM DQ.VW_DQ_BY_DIMENSION ORDER BY DQ_DIMENSION;
+SELECT * FROM DMF_DEMO_DB.DQ.VW_DQ_SCORECARD ORDER BY RULES DESC;    -- 100% everywhere
+SELECT * FROM DMF_DEMO_DB.DQ.VW_DQ_BY_DIMENSION ORDER BY DQ_DIMENSION;
 
 
 /* =====================================================================================
@@ -1103,7 +1108,7 @@ UPDATE DMF_DEMO_DB.SALES.DIM_PART SET P_BRAND = REPLACE(P_BRAND, '#', '-') WHERE
 --   D07  DUPLICATE_COUNT may count 50 (the extra copies) or 100 (every row in a duplicated pair)
 --   D15 FEED_FRESHNESS  returns seconds (about 259,200 = 3 days), which depends on when you run it
 --   C03  ROW_COUNT returns the full table size (about 1.5 million)
-INSERT INTO DQ.DQ_DEFECT_LEDGER (SCENARIO_ID, RULE_ID, DEFECT_DESCRIPTION, ROWS_INJECTED, EXPECTED_METRIC, EXPECTED_STATUS) VALUES
+INSERT INTO DMF_DEMO_DB.DQ.DQ_DEFECT_LEDGER (SCENARIO_ID, RULE_ID, DEFECT_DESCRIPTION, ROWS_INJECTED, EXPECTED_METRIC, EXPECTED_STATUS) VALUES
  ('D01', 'CUST_PHONE_NOT_NULL',   '250 customers lost their phone number',                               250,  250,  'ISSUE'),
  ('D02', 'CUST_PHONE_FORMAT',     '300 phones malformed (no dashes, + prefix, letters)',                 300,  300,  'ISSUE'),
  ('D03', 'CUST_EMAIL_VALID',      '200 emails with no @',                                                200,  200,  'ISSUE'),
@@ -1135,26 +1140,26 @@ INSERT INTO DQ.DQ_DEFECT_LEDGER (SCENARIO_ID, RULE_ID, DEFECT_DESCRIPTION, ROWS_
             The 4 passes are the three controls plus CUST_ADDRESS_NULL_PCT (defect within tolerance).
             Detection proof: MATCH on every row except D16 (NOT RUN YET until ACT 10).
    ===================================================================================== */
-CALL DQ.RUN_DQ_CHECKS('AFTER_BAD_LOAD');   -- expect Rules: 19 | Pass: 4 | Issues: 15 | Errors: 0
+CALL DMF_DEMO_DB.DQ.RUN_DQ_CHECKS('AFTER_BAD_LOAD');   -- expect Rules: 19 | Pass: 4 | Issues: 15 | Errors: 0
 
 -- 1. The headline: score per table, critical issues called out
-SELECT * FROM DQ.VW_DQ_SCORECARD ORDER BY CRITICAL_ISSUES DESC, ISSUES DESC;
-SELECT * FROM DQ.VW_DQ_BY_DIMENSION ORDER BY DQ_SCORE_PCT;
+SELECT * FROM DMF_DEMO_DB.DQ.VW_DQ_SCORECARD ORDER BY CRITICAL_ISSUES DESC, ISSUES DESC;
+SELECT * FROM DMF_DEMO_DB.DQ.VW_DQ_BY_DIMENSION ORDER BY DQ_SCORE_PCT;
 
 -- 2. The inbox: what broke, how badly, and why the business should care
-SELECT * FROM DQ.VW_DQ_OPEN_ALERTS
+SELECT * FROM DMF_DEMO_DB.DQ.VW_DQ_OPEN_ALERTS
 ORDER BY DECODE(SEVERITY, 'CRITICAL', 1, 'HIGH', 2, 'MEDIUM', 3, 4), TABLE_NAME;
 
 -- 3. Drill-down: from a number to the exact rows a steward must fix
-CALL DQ.DQ_FAILED_ROWS('ORD_CUSTOMER_FK');      -- the 120 orphan orders (fact -> dimension)
-CALL DQ.DQ_FAILED_ROWS('LI_PARTSUPP_FK');       -- the 115 off-contract lines (compound key)
-CALL DQ.DQ_FAILED_ROWS('CUST_PHONE_FORMAT');    -- the 300 malformed phones (pattern)
-CALL DQ.DQ_FAILED_ROWS('CUST_SEGMENT_DOMAIN');  -- via Snowflake's SYSTEM$DATA_METRIC_SCAN
-CALL DQ.DQ_FAILED_ROWS_SQL('LI_PARTSUPP_FK');   -- shows the SQL it generated (transparency)
+CALL DMF_DEMO_DB.DQ.DQ_FAILED_ROWS('ORD_CUSTOMER_FK');      -- the 120 orphan orders (fact -> dimension)
+CALL DMF_DEMO_DB.DQ.DQ_FAILED_ROWS('LI_PARTSUPP_FK');       -- the 115 off-contract lines (compound key)
+CALL DMF_DEMO_DB.DQ.DQ_FAILED_ROWS('CUST_PHONE_FORMAT');    -- the 300 malformed phones (pattern)
+CALL DMF_DEMO_DB.DQ.DQ_FAILED_ROWS('CUST_SEGMENT_DOMAIN');  -- via Snowflake's SYSTEM$DATA_METRIC_SCAN
+CALL DMF_DEMO_DB.DQ.DQ_FAILED_ROWS_SQL('LI_PARTSUPP_FK');   -- shows the SQL it generated (transparency)
 
 -- 4. The proof: every planted defect caught with the exact count, and the controls stayed green.
 --    Expect VERDICT = MATCH on every row except D16 ("NOT RUN YET" until ACT 10).
-SELECT * FROM DQ.VW_DQ_DETECTION_PROOF ORDER BY SCENARIO_ID, RULE_ID;
+SELECT * FROM DMF_DEMO_DB.DQ.VW_DQ_DETECTION_PROOF ORDER BY SCENARIO_ID, RULE_ID;
 
 
 /* =====================================================================================
@@ -1166,15 +1171,15 @@ SELECT * FROM DQ.VW_DQ_DETECTION_PROOF ORDER BY SCENARIO_ID, RULE_ID;
    EXPECT   SYNC: "Attached: 1". RUN: "Rules: 20 | Pass: 4 | Issues: 16 | Errors: 0".
             DQ_FAILED_ROWS lists 40 parts with brands like Brand-13. Proof row D16: MATCH.
    ===================================================================================== */
-INSERT INTO DQ.DQ_RULES (RULE_ID, RULE_NAME, DQ_DIMENSION, SEVERITY, OWNER, TABLE_NAME, COLUMN_NAMES,
+INSERT INTO DMF_DEMO_DB.DQ.DQ_RULES (RULE_ID, RULE_NAME, DQ_DIMENSION, SEVERITY, OWNER, TABLE_NAME, COLUMN_NAMES,
                          CHECK_TYPE, RULE_ARG, BUSINESS_IMPACT)
 VALUES ('PART_BRAND_FORMAT', 'Part brand matches Brand#NN', 'Validity', 'MEDIUM', 'Product data', 'DIM_PART', 'P_BRAND',
         'PATTERN', 'Brand#[1-5][1-5]', 'Malformed brands break brand-level margin reporting.');
 
-CALL DQ.SYNC_DQ_RULES();                 -- Attached: 1 (it generated DQ_PATTERN_PART_BRAND_FORMAT and attached it)
-CALL DQ.RUN_DQ_CHECKS('NEW_RULE');       -- 20 rules now
-CALL DQ.DQ_FAILED_ROWS('PART_BRAND_FORMAT');                                   -- the 40 bad brands
-SELECT * FROM DQ.VW_DQ_DETECTION_PROOF WHERE SCENARIO_ID = 'D16';             -- MATCH
+CALL DMF_DEMO_DB.DQ.SYNC_DQ_RULES();                 -- Attached: 1 (it generated DQ_PATTERN_PART_BRAND_FORMAT and attached it)
+CALL DMF_DEMO_DB.DQ.RUN_DQ_CHECKS('NEW_RULE');       -- 20 rules now
+CALL DMF_DEMO_DB.DQ.DQ_FAILED_ROWS('PART_BRAND_FORMAT');                                   -- the 40 bad brands
+SELECT * FROM DMF_DEMO_DB.DQ.VW_DQ_DETECTION_PROOF WHERE SCENARIO_ID = 'D16';             -- MATCH
 
 -- Switching a rule off is also just data (optional): SYNC detaches it from the table.
 -- UPDATE DQ.DQ_RULES SET ACTIVE_FLAG = 'N' WHERE RULE_ID = 'ORD_VOLUME';
@@ -1253,10 +1258,10 @@ FROM SNOWFLAKE_SAMPLE_DATA.TPCH_SF1.PARTSUPP
 ORDER BY PS_PARTKEY, PS_SUPPKEY
 LIMIT 5000;
 
-CALL DQ.RUN_DQ_CHECKS('AFTER_FIX');      -- expect Rules: 20 | Pass: 20 | Issues: 0 | Errors: 0
+CALL DMF_DEMO_DB.DQ.RUN_DQ_CHECKS('AFTER_FIX');      -- expect Rules: 20 | Pass: 20 | Issues: 0 | Errors: 0
 
-SELECT * FROM DQ.VW_DQ_SCORECARD ORDER BY RULES DESC;                   -- back to 100%
-SELECT * FROM DQ.VW_DQ_TREND ORDER BY STARTED_AT;                       -- 100 -> 21.1 -> 20 -> 100
+SELECT * FROM DMF_DEMO_DB.DQ.VW_DQ_SCORECARD ORDER BY RULES DESC;                   -- back to 100%
+SELECT * FROM DMF_DEMO_DB.DQ.VW_DQ_TREND ORDER BY STARTED_AT;                       -- 100 -> 21.1 -> 20 -> 100
 SELECT COUNT(*) AS QUARANTINED_ORDERS FROM DMF_DEMO_DB.SALES.QUARANTINE_ORDERS;       -- 120
 SELECT COUNT(*) AS QUARANTINED_LINES  FROM DMF_DEMO_DB.SALES.QUARANTINE_LINEITEM;     -- 175
 
@@ -1282,23 +1287,26 @@ SELECT * FROM TABLE(SNOWFLAKE.LOCAL.DATA_QUALITY_MONITORING_EXPECTATION_STATUS(
   REF_ENTITY_NAME => 'DMF_DEMO_DB.SALES.STG_VENDOR_FEED', REF_ENTITY_DOMAIN => 'TABLE'));
 
 -- b) Our own run + scorecard on a schedule, with a Snowflake TASK:
--- CREATE OR REPLACE TASK DQ.DQ_DAILY_RUN
+-- CREATE OR REPLACE TASK DMF_DEMO_DB.DQ.DQ_DAILY_RUN
 --   WAREHOUSE = <your_warehouse>
 --   SCHEDULE  = 'USING CRON 30 6 * * * Asia/Kolkata'
 -- AS CALL DMF_DEMO_DB.DQ.RUN_DQ_CHECKS('TASK');
--- ALTER TASK DQ.DQ_DAILY_RUN RESUME;
+-- ALTER TASK DMF_DEMO_DB.DQ.DQ_DAILY_RUN RESUME;
 
 -- c) Email when a CRITICAL rule fails (recipients must be verified users in the account).
 --    The alert re-fires on every check while the condition holds; acknowledge or fix to stop it.
+-- USE ROLE ACCOUNTADMIN;                       -- account-level object; then GRANT USAGE to SYSADMIN
 -- CREATE NOTIFICATION INTEGRATION DQ_EMAIL_INT TYPE = EMAIL ENABLED = TRUE
 --   ALLOWED_RECIPIENTS = ('you@company.com');
--- CREATE OR REPLACE ALERT DQ.DQ_CRITICAL_ALERT
+-- GRANT USAGE ON INTEGRATION DQ_EMAIL_INT TO ROLE SYSADMIN;
+-- USE ROLE SYSADMIN;                            -- the alert lives in DMF_DEMO_DB, so SYSADMIN owns it
+-- CREATE OR REPLACE ALERT DMF_DEMO_DB.DQ.DQ_CRITICAL_ALERT
 --   WAREHOUSE = <your_warehouse>
 --   SCHEDULE  = '60 MINUTE'
 --   IF (EXISTS (SELECT 1 FROM DMF_DEMO_DB.DQ.VW_DQ_LATEST WHERE QUALITY_STATUS = 'ISSUE' AND SEVERITY = 'CRITICAL'))
 --   THEN CALL SYSTEM$SEND_EMAIL('DQ_EMAIL_INT', 'you@company.com',
 --          'Data quality: critical rule failing', 'Open DMF_DEMO_DB.DQ.VW_DQ_OPEN_ALERTS for details.');
--- ALTER ALERT DQ.DQ_CRITICAL_ALERT RESUME;
+-- ALTER ALERT DMF_DEMO_DB.DQ.DQ_CRITICAL_ALERT RESUME;
 --    Snowflake can also send native data quality notifications (email or webhook to Slack/Teams) when an
 --    expectation is violated, enabled at the database level. See "Sending notifications for data quality issues".
 

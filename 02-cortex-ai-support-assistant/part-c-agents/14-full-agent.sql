@@ -30,7 +30,7 @@ CREATE TABLE IF NOT EXISTS BREWNEST_DB.APP.USER_NOTES (
   USER_NAME VARCHAR, NOTE VARCHAR, CREATED_AT TIMESTAMP_LTZ DEFAULT CURRENT_TIMESTAMP()
 );
 
-CREATE OR REPLACE PROCEDURE SAVE_NOTE(NOTE VARCHAR)
+CREATE OR REPLACE PROCEDURE BREWNEST_DB.AGENTS.SAVE_NOTE(NOTE VARCHAR)
 RETURNS VARCHAR
 LANGUAGE SQL
 AS
@@ -41,7 +41,7 @@ BEGIN
 END;
 $$;
 
-CREATE OR REPLACE FUNCTION READ_NOTES()
+CREATE OR REPLACE FUNCTION BREWNEST_DB.AGENTS.READ_NOTES()
 RETURNS VARCHAR
 AS
 $$
@@ -56,7 +56,7 @@ $$;
    New tool types: cortex_search (documents) and cortex_analyst_text_to_sql (data).
    The same text is in deploy/agent_spec.yaml, which we use in Lesson 18.
    ------------------------------------------------------------------------------------- */
-CREATE OR REPLACE AGENT BREWNEST_ASSISTANT
+CREATE OR REPLACE AGENT BREWNEST_DB.AGENTS.BREWNEST_ASSISTANT
   COMMENT = 'BrewNest assistant for the support team'
   PROFILE = '{"display_name": "BrewNest Assistant", "color": "blue"}'
   FROM SPECIFICATION
@@ -157,12 +157,12 @@ $$;
 /* -------------------------------------------------------------------------------------
    STEP 4: CHECK THE TOOL CHOICE. One question for each tool, then one that needs three.
    ------------------------------------------------------------------------------------- */
-CALL ASK_AGENT('BREWNEST_ASSISTANT', 'What does E-31 mean?');                       -- search_help_docs
-CALL ASK_AGENT('BREWNEST_ASSISTANT', 'Which product brings the most revenue?');     -- shop_analytics: Barista Pro
-CALL ASK_AGENT('BREWNEST_ASSISTANT', 'Please remember that I prefer answers in bullet points.');   -- save_note
+CALL BREWNEST_DB.AGENTS.ASK_AGENT('BREWNEST_ASSISTANT', 'What does E-31 mean?');                       -- search_help_docs
+CALL BREWNEST_DB.AGENTS.ASK_AGENT('BREWNEST_ASSISTANT', 'Which product brings the most revenue?');     -- shop_analytics: Barista Pro
+CALL BREWNEST_DB.AGENTS.ASK_AGENT('BREWNEST_ASSISTANT', 'Please remember that I prefer answers in bullet points.');   -- save_note
 SELECT * FROM BREWNEST_DB.APP.USER_NOTES;                                           -- 1 row with your user name
 
-CALL ASK_AGENT('BREWNEST_ASSISTANT', 'Can order O-5001 still be returned, and what does it cost if the box is open?');
+CALL BREWNEST_DB.AGENTS.ASK_AGENT('BREWNEST_ASSISTANT', 'Can order O-5001 still be returned, and what does it cost if the box is open?');
 -- Expected: order lookup + window check + documents. Yes, 18 days left, 10% restocking fee.
 
 

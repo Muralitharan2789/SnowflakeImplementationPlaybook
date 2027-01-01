@@ -19,9 +19,9 @@ USE SCHEMA FINCORE_RAW.PERF_LAB;
 -- ---------------------------------------------------------------------------------------------------
 -- SETUP (about 1 min + a few minutes of background build on ~5M rows)
 -- ---------------------------------------------------------------------------------------------------
-CREATE OR REPLACE TABLE TXN_2025_BF AS
-SELECT * FROM TXN_2025 WHERE TXN_DATE BETWEEN '2025-07-01' AND '2025-08-31' ORDER BY TXN_DATE, ACCOUNT_ID;
-ALTER TABLE TXN_2025_BF ADD SEARCH OPTIMIZATION;
+CREATE OR REPLACE TABLE FINCORE_RAW.PERF_LAB.TXN_2025_BF AS
+SELECT * FROM FINCORE_RAW.PERF_LAB.TXN_2025 WHERE TXN_DATE BETWEEN '2025-07-01' AND '2025-08-31' ORDER BY TXN_DATE, ACCOUNT_ID;
+ALTER TABLE FINCORE_RAW.PERF_LAB.TXN_2025_BF ADD SEARCH OPTIMIZATION;
 -- ---------------------------------------------------------------------------------------------------
 
 -- The investigators' query (they paste references in any case, so someone added LOWER on both sides)

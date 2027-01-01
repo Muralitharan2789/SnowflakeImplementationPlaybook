@@ -14,7 +14,7 @@
 - Finish the [data quality lesson](../README.md) to at least ACT 7, and **do not clean it up yet**.
 - New to agents or MCP? Do lessons 11, 13 and 16 of the
   [Cortex course](../../02-cortex-ai-support-assistant/README.md) first. This extension does not explain the basics again.
-- You need `ACCOUNTADMIN` for the role, warehouse and OAuth steps, and a Claude plan that allows custom connectors.
+- You need `USERADMIN` (the role), `ACCOUNTADMIN` (Cortex access and OAuth) and `SYSADMIN` (owner of everything else), and a Claude plan that allows custom connectors.
 
 ## See it
 
@@ -27,7 +27,7 @@ Claude is only the chat window. The rules, the checks and the permissions stay i
 
 ## Build it
 
-1. Did you run the main lesson with a role other than `ACCOUNTADMIN`? Put its name on the lines marked `OWNER ROLE`.
+1. The script assumes the main lesson ran as `SYSADMIN` (its ACT 0). If you used another role, put its name on the lines marked `OWNER ROLE`.
 2. Run **STEP 1 to STEP 4**. Stop if the test as the small role fails: an agent cannot fix a missing grant.
 3. Run **STEP 5**, and compare the agent's answer with the SQL query below it.
 4. Run **STEP 6** and **STEP 7**. Copy the address, the client ID and the secret.

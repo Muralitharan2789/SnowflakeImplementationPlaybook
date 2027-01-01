@@ -16,7 +16,7 @@ USE SCHEMA BREWNEST_DB.AGENTS;
      tool_resources   where the tool lives. The key must be the same as the tool name
      budget           the agent stops after this time or number of tokens
    ------------------------------------------------------------------------------------- */
-CREATE OR REPLACE AGENT BREWNEST_ASSISTANT
+CREATE OR REPLACE AGENT BREWNEST_DB.AGENTS.BREWNEST_ASSISTANT
   COMMENT = 'BrewNest order assistant, Lesson 13'
   PROFILE = '{"display_name": "BrewNest Assistant", "color": "blue"}'
   FROM SPECIFICATION
@@ -86,7 +86,7 @@ SELECT TRY_PARSE_JSON(SNOWFLAKE.CORTEX.DATA_AGENT_RUN(
    Typing that JSON each time is tiring. ASK_AGENT does it for us and shows every step as a
    row. EXECUTE AS CALLER keeps your own permissions.
    ------------------------------------------------------------------------------------- */
-CREATE OR REPLACE PROCEDURE ASK_AGENT(AGENT_NAME VARCHAR, QUESTION VARCHAR)
+CREATE OR REPLACE PROCEDURE BREWNEST_DB.AGENTS.ASK_AGENT(AGENT_NAME VARCHAR, QUESTION VARCHAR)
 RETURNS TABLE (STEP NUMBER, KIND VARCHAR, DETAIL VARCHAR)
 LANGUAGE SQL
 EXECUTE AS CALLER
@@ -130,13 +130,13 @@ $$;
 /* -------------------------------------------------------------------------------------
    STEP 4: CHECK IT
    ------------------------------------------------------------------------------------- */
-CALL ASK_AGENT('BREWNEST_ASSISTANT', 'Can I still return order O-5001?');
+CALL BREWNEST_DB.AGENTS.ASK_AGENT('BREWNEST_ASSISTANT', 'Can I still return order O-5001?');
 -- Expected: look_up_order, then check_return_window, then "yes, 18 days left"
 
-CALL ASK_AGENT('BREWNEST_ASSISTANT', 'What is in order O-5003?');
+CALL BREWNEST_DB.AGENTS.ASK_AGENT('BREWNEST_ASSISTANT', 'What is in order O-5003?');
 -- Expected: not found. The order belongs to Omar.
 
-CALL ASK_AGENT('BREWNEST_ASSISTANT', 'What does error E-27 mean?');
+CALL BREWNEST_DB.AGENTS.ASK_AGENT('BREWNEST_ASSISTANT', 'What does error E-27 mean?');
 -- It has no document search yet, so it should not know. Lesson 14 adds it.
 
 SHOW AGENTS IN SCHEMA BREWNEST_DB.AGENTS;

@@ -27,6 +27,18 @@ A01 is reading only, but it refers to F01, F03, F05 and F08.
 Some lessons mention codes such as P01, P02 or A02. Those lessons are planned and not written yet; see the
 [roadmap](../PLAYBOOK_PLAN.md#roadmap). You do not need them for anything here.
 
+## Roles and names
+
+| Stage | Run as | Owns |
+|---|---|---|
+| Foundations F01–F07 | `SYSADMIN` | Warehouses `FC_*`, databases `FINCORE_*` and everything in them |
+| F08 onwards | `SYSADMIN` keeps databases and schemas | Objects inside move to `FR_DATA_ENGINEER` |
+| Practitioner (P05) | `FR_DATA_ENGINEER` | Everything in `FINCORE_RAW.PERF_LAB` and `FINCORE_ADMIN.OPS` |
+
+`ACCOUNTADMIN` is used only for resource monitors, `ACCOUNT_USAGE` and `SNOWFLAKE` database roles. If you ever
+created a `FINCORE_*` database as `ACCOUNTADMIN`, F01 section 2 shows how to hand it back to `SYSADMIN`.
+All object names are fully qualified, so each statement runs on its own.
+
 ## Cleanup
 
 | You are | Run |

@@ -1,5 +1,9 @@
 /* P05d solutions: try first, then compare. */
 
+-- Same role as the lab: objects created here must be owned by FR_DATA_ENGINEER, never ACCOUNTADMIN.
+USE ROLE FR_DATA_ENGINEER;
+USE WAREHOUSE FC_PERF_WH;
+
 /* ===== Skip Test answers =====
    1. SELECT SYSTEM$ESTIMATE_SEARCH_OPTIMIZATION_COSTS('db.s.t', 'EQUALITY(ACCOUNT_ID), SUBSTRING(TXN_REFERENCE)');
       ALTER TABLE db.s.t ADD SEARCH OPTIMIZATION ON EQUALITY(ACCOUNT_ID), SUBSTRING(TXN_REFERENCE);

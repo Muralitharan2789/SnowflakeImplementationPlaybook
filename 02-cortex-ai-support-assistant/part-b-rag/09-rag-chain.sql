@@ -14,7 +14,7 @@ USE SCHEMA BREWNEST_DB.RAG;
    A stored procedure is a small program that lives inside Snowflake. This one is Python.
    Read the four numbered comments: each one is a part of the chain.
    ------------------------------------------------------------------------------------- */
-CREATE OR REPLACE PROCEDURE ASK_DOCS(QUESTION VARCHAR)
+CREATE OR REPLACE PROCEDURE BREWNEST_DB.RAG.ASK_DOCS(QUESTION VARCHAR)
 RETURNS VARIANT
 LANGUAGE PYTHON
 RUNTIME_VERSION = '3.11'
@@ -56,13 +56,13 @@ $$;
 /* -------------------------------------------------------------------------------------
    STEP 2: CHECK IT
    ------------------------------------------------------------------------------------- */
-CALL ASK_DOCS('My machine shows E-27. What should I do first?');
+CALL BREWNEST_DB.RAG.ASK_DOCS('My machine shows E-27. What should I do first?');
 -- Expected: run a descaling cycle. Source: help_error_codes.html
 
-CALL ASK_DOCS('I opened my coffee machine. Can I still return it, and is there a fee?');
+CALL BREWNEST_DB.RAG.ASK_DOCS('I opened my coffee machine. Can I still return it, and is there a fee?');
 -- Expected: yes, within 30 days of delivery, with a 10% restocking fee. Source: returns_policy.pdf
 
-CALL ASK_DOCS('How long is the warranty on a grinder?');
+CALL BREWNEST_DB.RAG.ASK_DOCS('How long is the warranty on a grinder?');
 -- Expected: 12 months. Source: warranty_card.png. The answer comes from a scanned picture!
 
 
@@ -70,5 +70,5 @@ CALL ASK_DOCS('How long is the warranty on a grinder?');
    STEP 3: FIND THE WEAK POINT
    The documents say nothing about this. Does the model admit it?
    ------------------------------------------------------------------------------------- */
-CALL ASK_DOCS('Which BrewNest machine is best for a family of five?');
+CALL BREWNEST_DB.RAG.ASK_DOCS('Which BrewNest machine is best for a family of five?');
 -- It may invent a recommendation. We fix that in Lesson 10.

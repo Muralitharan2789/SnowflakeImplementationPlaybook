@@ -33,15 +33,15 @@ CREATE OR REPLACE FILE FORMAT FINCORE_RAW.LANDING.FF_PARQUET
   COMMENT = 'Standard Parquet';
 
 -- What arrived?
-LIST @SOURCE_DROP;
+LIST @FINCORE_RAW.LANDING.SOURCE_DROP;
 
 -- Query files in the stage before loading: positional columns $1, $2 ... plus metadata
 SELECT METADATA$FILENAME, METADATA$FILE_ROW_NUMBER, $1, $2, $3, $6
-FROM @SOURCE_DROP/crm/customers/ (FILE_FORMAT => 'FINCORE_RAW.LANDING.FF_CSV_GZ')
+FROM @FINCORE_RAW.LANDING.SOURCE_DROP/crm/customers/ (FILE_FORMAT => 'FINCORE_RAW.LANDING.FF_CSV_GZ')
 LIMIT 10;
 
-SELECT $1 FROM @SOURCE_DROP/core_banking/accounts/ (FILE_FORMAT => 'FINCORE_RAW.LANDING.FF_JSON') LIMIT 5;
-SELECT $1 FROM @SOURCE_DROP/core_banking/loans/    (FILE_FORMAT => 'FINCORE_RAW.LANDING.FF_PARQUET') LIMIT 5;
+SELECT $1 FROM @FINCORE_RAW.LANDING.SOURCE_DROP/core_banking/accounts/ (FILE_FORMAT => 'FINCORE_RAW.LANDING.FF_JSON') LIMIT 5;
+SELECT $1 FROM @FINCORE_RAW.LANDING.SOURCE_DROP/core_banking/loans/    (FILE_FORMAT => 'FINCORE_RAW.LANDING.FF_PARQUET') LIMIT 5;
 
 
 /* =====================================================================================================
@@ -65,14 +65,14 @@ CREATE OR REPLACE TABLE FINCORE_RAW.CRM.CUSTOMERS (
 
 -- 2a. Dry run: report errors, load nothing
 COPY INTO FINCORE_RAW.CRM.CUSTOMERS
-FROM @SOURCE_DROP/crm/customers/2026-12-24/
+FROM @FINCORE_RAW.LANDING.SOURCE_DROP/crm/customers/2026-12-24/
 FILE_FORMAT = (FORMAT_NAME = 'FINCORE_RAW.LANDING.FF_CSV_GZ')
 VALIDATION_MODE = RETURN_ERRORS;
 -- Expect 3 errors: a non-numeric id, an invalid date and a column-count mismatch.
 
 -- 2b. Real load: skip bad rows, keep going
 COPY INTO FINCORE_RAW.CRM.CUSTOMERS
-FROM @SOURCE_DROP/crm/customers/2026-12-24/
+FROM @FINCORE_RAW.LANDING.SOURCE_DROP/crm/customers/2026-12-24/
 FILE_FORMAT = (FORMAT_NAME = 'FINCORE_RAW.LANDING.FF_CSV_GZ')
 ON_ERROR = CONTINUE;
 -- Read the output: rows_parsed vs rows_loaded per file, errors_seen, first_error.
@@ -96,7 +96,7 @@ SELECT * FROM FINCORE_RAW.LANDING.LOAD_REJECTS;
 
 -- 2d. Run the exact same COPY again. What happens, and why?
 COPY INTO FINCORE_RAW.CRM.CUSTOMERS
-FROM @SOURCE_DROP/crm/customers/2026-12-24/
+FROM @FINCORE_RAW.LANDING.SOURCE_DROP/crm/customers/2026-12-24/
 FILE_FORMAT = (FORMAT_NAME = 'FINCORE_RAW.LANDING.FF_CSV_GZ')
 ON_ERROR = CONTINUE;
 

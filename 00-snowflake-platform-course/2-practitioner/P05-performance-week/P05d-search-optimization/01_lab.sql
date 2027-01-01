@@ -46,7 +46,7 @@ QUALIFY ROW_NUMBER() OVER (PARTITION BY LABEL ORDER BY RUN_AT DESC) = 1 ORDER BY
    SECTION 2: Existing approach: a second copy sorted by account
    ===================================================================================================== */
 ALTER WAREHOUSE FC_PERF_WH SET WAREHOUSE_SIZE = 'MEDIUM';
-CREATE OR REPLACE TABLE TXN_2025_BY_ACCT AS SELECT * FROM TXN_2025 ORDER BY ACCOUNT_ID;
+CREATE OR REPLACE TABLE FINCORE_RAW.PERF_LAB.TXN_2025_BY_ACCT AS SELECT * FROM FINCORE_RAW.PERF_LAB.TXN_2025 ORDER BY ACCOUNT_ID;
 ALTER WAREHOUSE FC_PERF_WH SET WAREHOUSE_SIZE = 'XSMALL';
 
 CALL FINCORE_ADMIN.OPS.MEASURE_QUERY('P05D_L1_COPY', $$
@@ -131,6 +131,6 @@ ORDER BY START_TIME;
 -- with the extra copy's storage from section 2.
 
 -- The copy has done its job as a comparison; drop it (the lesson worksheet keeps the numbers)
-DROP TABLE IF EXISTS TXN_2025_BY_ACCT;
+DROP TABLE IF EXISTS FINCORE_RAW.PERF_LAB.TXN_2025_BY_ACCT;
 
 -- Next: 02_break_fix.sql

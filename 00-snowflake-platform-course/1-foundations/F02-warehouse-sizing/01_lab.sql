@@ -29,8 +29,8 @@ ALTER SESSION SET USE_CACHED_RESULT = FALSE;     -- every run must really execut
 -- The heavy query: monthly spend by region and channel over 100M transactions (3 tables).
 -- Run it once per warehouse. Change only the two lines marked >>>.
 
-USE WAREHOUSE FC_TEST_XS;                         -- >>> then FC_TEST_S, then FC_TEST_M
-ALTER SESSION SET QUERY_TAG = 'F02_SIZE_XS';      -- >>> then F02_SIZE_S, then F02_SIZE_M
+USE WAREHOUSE FC_TEST_M;                         -- >>> then FC_TEST_S, then FC_TEST_M , FC_TEST_XS
+ALTER SESSION SET QUERY_TAG = 'FC_TEST_M';      -- >>> then F02_SIZE_S, then F02_SIZE_M , FC_TEST_XS
 
 SELECT b.REGION,
        t.CHANNEL,
@@ -52,8 +52,8 @@ SELECT QUERY_TAG,
        WAREHOUSE_SIZE,
        ROUND(TOTAL_ELAPSED_TIME / 1000, 1)                         AS ELAPSED_S,
        ROUND(BYTES_SCANNED / POWER(1024, 3), 2)                    AS GB_SCANNED,
-       ROUND(BYTES_SPILLED_TO_LOCAL_STORAGE  / POWER(1024, 3), 2)  AS GB_SPILL_LOCAL,
-       ROUND(BYTES_SPILLED_TO_REMOTE_STORAGE / POWER(1024, 3), 2)  AS GB_SPILL_REMOTE
+       --ROUND(BYTES_SPILLED_TO_LOCAL_STORAGE  / POWER(1024, 3), 2)  AS GB_SPILL_LOCAL,
+       --ROUND(BYTES_SPILLED_TO_REMOTE_STORAGE / POWER(1024, 3), 2)  AS GB_SPILL_REMOTE
        -- YOUR TURN 1: add two columns
        --   CREDITS_PER_HOUR : 1 / 2 / 4 for X-Small / Small / Medium (CASE on WAREHOUSE_SIZE)
        --   EST_CREDITS      : ELAPSED_S / 3600 * CREDITS_PER_HOUR
@@ -61,6 +61,19 @@ SELECT QUERY_TAG,
 FROM TABLE(FINCORE_ADMIN.INFORMATION_SCHEMA.QUERY_HISTORY_BY_SESSION(RESULT_LIMIT => 1000))
 WHERE QUERY_TAG LIKE 'F02_SIZE_%'
   AND QUERY_TYPE = 'SELECT'
+ORDER BY START_TIME;  
+
+Select * from FINCORE_ADMIN.INFORMATION_SCHEMA.QUERY_HISTORY_BY_SESSION;
+
+
+SELECT QUERY_TAG, WAREHOUSE_SIZE,
+       ROUND(TOTAL_ELAPSED_TIME / 1000, 1)                        AS ELAPSED_S,
+       ROUND(BYTES_SCANNED / POWER(1024, 3), 2)                   AS GB_SCANNED,
+       ROUND(BYTES_SPILLED_TO_LOCAL_STORAGE  / POWER(1024, 3), 2) AS GB_SPILL_LOCAL,
+       ROUND(BYTES_SPILLED_TO_REMOTE_STORAGE / POWER(1024, 3), 2) AS GB_SPILL_REMOTE
+FROM SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY
+WHERE QUERY_TAG LIKE 'F02_SIZE_%' AND QUERY_TYPE = 'SELECT'
+  AND START_TIME >= DATEADD(day, -1, CURRENT_TIMESTAMP())
 ORDER BY START_TIME;
 
 -- Write your answer in the lesson worksheet: which size would you run this on nightly, and which for an analyst who wants it in under 10 s?

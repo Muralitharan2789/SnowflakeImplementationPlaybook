@@ -86,6 +86,9 @@ mistakes → quiz**. Open the guide (`.md`) first, then run the SQL file with th
    (switch it off with `SUSPEND`, see Lesson 8) and a running warehouse (it stops by itself after 60
    seconds).
 4. **Python** is needed only for the optional programs: `pip install -r python/requirements.txt`
+5. **Roles.** `ACCOUNTADMIN` creates the roles, warehouse, monitor and database once (Lesson 1), and later lessons
+   use it only for account-level steps. Everything inside `BREWNEST_DB` is created and owned by `BREWNEST_ADMIN`.
+   Every name is fully qualified (`BREWNEST_DB.<SCHEMA>.<OBJECT>`), so each statement runs on its own.
 
 ## Files
 

@@ -19,7 +19,7 @@ UPDATE BREWNEST_DB.APP.USER_ACCESS SET ACCESS_LEVEL = 'CUSTOMER', CUSTOMER_ID = 
 /* -------------------------------------------------------------------------------------
    STEP 1: ONE NEW TOOL, FOR THE WARRANTY
    ------------------------------------------------------------------------------------- */
-CREATE OR REPLACE FUNCTION CHECK_WARRANTY(DELIVERED_DATE VARCHAR, CATEGORY VARCHAR)
+CREATE OR REPLACE FUNCTION BREWNEST_DB.AGENTS.CHECK_WARRANTY(DELIVERED_DATE VARCHAR, CATEGORY VARCHAR)
 RETURNS VARCHAR
 COMMENT = 'Says if the warranty of a delivered product is still valid, and until when'
 AS
@@ -33,8 +33,8 @@ $$
   FROM (SELECT DECODE(LOWER(TRIM(CATEGORY)), 'coffee machines', 24, 'grinders', 12, 'accessories', 6) AS MONTHS) M
 $$;
 
-SELECT CHECK_WARRANTY(DATEADD(DAY, -41, CURRENT_DATE())::VARCHAR, 'Grinders')         AS VALID_ONE,
-       CHECK_WARRANTY(DATEADD(DAY, -800, CURRENT_DATE())::VARCHAR, 'Coffee machines') AS EXPIRED_ONE;
+SELECT BREWNEST_DB.AGENTS.CHECK_WARRANTY(DATEADD(DAY, -41, CURRENT_DATE())::VARCHAR, 'Grinders')         AS VALID_ONE,
+       BREWNEST_DB.AGENTS.CHECK_WARRANTY(DATEADD(DAY, -800, CURRENT_DATE())::VARCHAR, 'Coffee machines') AS EXPIRED_ONE;
 
 
 /* -------------------------------------------------------------------------------------
@@ -42,7 +42,7 @@ SELECT CHECK_WARRANTY(DATEADD(DAY, -41, CURRENT_DATE())::VARCHAR, 'Grinders')   
    Two agents need look_up_order. Instead of copying it, we define it once, in an agent that
    is used only as a box of tools. Others borrow it with "agent_toolset".
    ------------------------------------------------------------------------------------- */
-CREATE OR REPLACE AGENT ORDER_TOOLKIT
+CREATE OR REPLACE AGENT BREWNEST_DB.AGENTS.ORDER_TOOLKIT
   COMMENT = 'Shared order tools. Not for direct use'
   FROM SPECIFICATION
 $$
@@ -69,7 +69,7 @@ $$;
    Each one has few tools and short instructions. A specialist sees ONLY the question that
    the router writes for it. It does not see the conversation.
    ------------------------------------------------------------------------------------- */
-CREATE OR REPLACE AGENT ORDERS_AGENT
+CREATE OR REPLACE AGENT BREWNEST_DB.AGENTS.ORDERS_AGENT
   COMMENT = 'Order status and returns'
   FROM SPECIFICATION
 $$
@@ -111,7 +111,7 @@ tool_resources:
     filter: {"@eq": {"DOC_TYPE": "policy"}}
 $$;
 
-CREATE OR REPLACE AGENT SUPPORT_AGENT
+CREATE OR REPLACE AGENT BREWNEST_DB.AGENTS.SUPPORT_AGENT
   COMMENT = 'Error codes, cleaning, use and shipping'
   FROM SPECIFICATION
 $$
@@ -134,7 +134,7 @@ tool_resources:
     filter: {"@eq": {"DOC_TYPE": "help"}}
 $$;
 
-CREATE OR REPLACE AGENT WARRANTY_AGENT
+CREATE OR REPLACE AGENT BREWNEST_DB.AGENTS.WARRANTY_AGENT
   COMMENT = 'Warranty time, coverage and claims'
   FROM SPECIFICATION
 $$
@@ -180,9 +180,9 @@ $$;
 /* -------------------------------------------------------------------------------------
    STEP 4: TEST EACH SPECIALIST ALONE. If one fails here, the router cannot save it.
    ------------------------------------------------------------------------------------- */
-CALL ASK_AGENT('ORDERS_AGENT',   'Can I still return O-5002?');          -- no, the window is over
-CALL ASK_AGENT('SUPPORT_AGENT',  'How do I fix E-40?');                  -- rinse the brew group, no soap
-CALL ASK_AGENT('WARRANTY_AGENT', 'Is my order O-5002 under warranty?');  -- yes, 12 months for a grinder
+CALL BREWNEST_DB.AGENTS.ASK_AGENT('ORDERS_AGENT',   'Can I still return O-5002?');          -- no, the window is over
+CALL BREWNEST_DB.AGENTS.ASK_AGENT('SUPPORT_AGENT',  'How do I fix E-40?');                  -- rinse the brew group, no soap
+CALL BREWNEST_DB.AGENTS.ASK_AGENT('WARRANTY_AGENT', 'Is my order O-5002 under warranty?');  -- yes, 12 months for a grinder
 
 
 /* -------------------------------------------------------------------------------------
@@ -190,7 +190,7 @@ CALL ASK_AGENT('WARRANTY_AGENT', 'Is my order O-5002 under warranty?');  -- yes,
    The router reads only the NAME and DESCRIPTION of each specialist, so write them well.
    Important: the key below tool_resources must be the tool name ("router").
    ------------------------------------------------------------------------------------- */
-CREATE OR REPLACE AGENT BREWNEST_ROUTER
+CREATE OR REPLACE AGENT BREWNEST_DB.AGENTS.BREWNEST_ROUTER
   COMMENT = 'Front desk: sends each customer question to the right specialist'
   PROFILE = '{"display_name": "BrewNest Help Desk", "color": "blue"}'
   FROM SPECIFICATION
@@ -225,13 +225,13 @@ $$;
    STEP 6: CHECK THE ROUTING
    Look for the row with the router. Its input shows subagent_name.
    ------------------------------------------------------------------------------------- */
-CALL ASK_AGENT('BREWNEST_ROUTER', 'Where is my order O-5004?');                 -- ORDERS_AGENT
-CALL ASK_AGENT('BREWNEST_ROUTER', 'My machine shows E-14.');                    -- SUPPORT_AGENT
-CALL ASK_AGENT('BREWNEST_ROUTER', 'Would a repair of O-5002 be free?');         -- WARRANTY_AGENT
-CALL ASK_AGENT('BREWNEST_ROUTER', 'What is the capital of France?');            -- nobody: polite no
+CALL BREWNEST_DB.AGENTS.ASK_AGENT('BREWNEST_ROUTER', 'Where is my order O-5004?');                 -- ORDERS_AGENT
+CALL BREWNEST_DB.AGENTS.ASK_AGENT('BREWNEST_ROUTER', 'My machine shows E-14.');                    -- SUPPORT_AGENT
+CALL BREWNEST_DB.AGENTS.ASK_AGENT('BREWNEST_ROUTER', 'Would a repair of O-5002 be free?');         -- WARRANTY_AGENT
+CALL BREWNEST_DB.AGENTS.ASK_AGENT('BREWNEST_ROUTER', 'What is the capital of France?');            -- nobody: polite no
 
 -- THE HARD ONE: it needs two specialists. Run it three times and compare the answers.
-CALL ASK_AGENT('BREWNEST_ROUTER', 'My grinder from order O-5002 is broken. Can I return it, and if not, is the repair free?');
+CALL BREWNEST_DB.AGENTS.ASK_AGENT('BREWNEST_ROUTER', 'My grinder from order O-5002 is broken. Can I return it, and if not, is the repair free?');
 -- Expected: the return window is over, but the warranty is valid. Snowflake says that answers
 -- which need several agents are less reliable. Does yours always have both parts?
 
@@ -240,12 +240,12 @@ CALL ASK_AGENT('BREWNEST_ROUTER', 'My grinder from order O-5002 is broken. Can I
    STEP 7: PERMISSIONS DECIDE WHO REACHES WHICH SPECIALIST
    The support role may use everything except WARRANTY_AGENT.
    ------------------------------------------------------------------------------------- */
-GRANT USAGE ON AGENT BREWNEST_ROUTER TO ROLE BREWNEST_SUPPORT;
-GRANT USAGE ON AGENT ORDERS_AGENT    TO ROLE BREWNEST_SUPPORT;
-GRANT USAGE ON AGENT SUPPORT_AGENT   TO ROLE BREWNEST_SUPPORT;
-GRANT USAGE ON AGENT ORDER_TOOLKIT   TO ROLE BREWNEST_SUPPORT;
-GRANT USAGE ON FUNCTION CHECK_WARRANTY(VARCHAR, VARCHAR) TO ROLE BREWNEST_SUPPORT;
-GRANT USAGE ON PROCEDURE ASK_AGENT(VARCHAR, VARCHAR)     TO ROLE BREWNEST_SUPPORT;
+GRANT USAGE ON AGENT BREWNEST_DB.AGENTS.BREWNEST_ROUTER TO ROLE BREWNEST_SUPPORT;
+GRANT USAGE ON AGENT BREWNEST_DB.AGENTS.ORDERS_AGENT    TO ROLE BREWNEST_SUPPORT;
+GRANT USAGE ON AGENT BREWNEST_DB.AGENTS.SUPPORT_AGENT   TO ROLE BREWNEST_SUPPORT;
+GRANT USAGE ON AGENT BREWNEST_DB.AGENTS.ORDER_TOOLKIT   TO ROLE BREWNEST_SUPPORT;
+GRANT USAGE ON FUNCTION BREWNEST_DB.AGENTS.CHECK_WARRANTY(VARCHAR, VARCHAR) TO ROLE BREWNEST_SUPPORT;
+GRANT USAGE ON PROCEDURE BREWNEST_DB.AGENTS.ASK_AGENT(VARCHAR, VARCHAR)     TO ROLE BREWNEST_SUPPORT;
 
 USE ROLE BREWNEST_SUPPORT;
 USE SECONDARY ROLES NONE;      -- without this line your other roles still help you, and the test is worthless

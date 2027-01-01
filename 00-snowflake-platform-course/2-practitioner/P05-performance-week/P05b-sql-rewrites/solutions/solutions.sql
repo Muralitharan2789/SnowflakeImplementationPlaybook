@@ -1,5 +1,9 @@
 /* P05b solutions: try first, then compare. */
 
+-- Same role as the lab: objects created here must be owned by FR_DATA_ENGINEER, never ACCOUNTADMIN.
+USE ROLE FR_DATA_ENGINEER;
+USE WAREHOUSE FC_PERF_WH;
+
 /* ===== Skip Test answers =====
    1. TO_CHAR on TXN_DATE hides the column from min/max pruning: full scan. Use a plain range:
       TXN_DATE >= '2025-06-01' AND TXN_DATE < '2025-07-01'.

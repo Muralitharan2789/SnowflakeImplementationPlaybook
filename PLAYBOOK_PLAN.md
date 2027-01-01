@@ -22,6 +22,12 @@ For anyone who maintains or extends this playbook. Learners can start from the [
 3. **A lesson says what has been tested.** If it was not run in Snowflake, its README says so.
 4. **Every lesson has a check** with an expected result, not only code to run.
 5. **Lesson codes stay fixed** (F01, P05...). Links and query tags use them, so a new lesson takes a free code.
+6. **Fully qualified names everywhere.** Every object, stage (`@DB.SCHEMA.STAGE`), file format string and
+   `INFORMATION_SCHEMA` call uses `DB.SCHEMA.OBJECT`, so any statement runs on its own. `USE DATABASE/SCHEMA` lines
+   may stay as a convenience but nothing depends on them (exception: Lesson 22 evaluation, which reads the current schema).
+7. **Create as the owning role.** Each script starts with `USE ROLE`. `ACCOUNTADMIN` only for account-level work
+   (roles, monitors, integrations, account usage, `SNOWFLAKE` roles); switch back before creating anything inside a
+   database. Bootstrap scripts that use `IF NOT EXISTS` show how to repair ownership left by an earlier wrong-role run.
 
 ### FinCore lesson format
 

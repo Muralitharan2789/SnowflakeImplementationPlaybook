@@ -1,5 +1,9 @@
 /* F04 solutions: try first, then compare. */
 
+-- Same role as the lab: objects created here must be owned by SYSADMIN, never ACCOUNTADMIN.
+USE ROLE SYSADMIN;
+USE WAREHOUSE FC_TRANSFORM_WH;
+
 -- ===== YOUR TURN 1 =====
 ALTER DATABASE FINCORE_RAW       SET DATA_RETENTION_TIME_IN_DAYS = 7;   -- can be reloaded from files; a week covers a bad weekend
 ALTER DATABASE FINCORE_CORE      SET DATA_RETENTION_TIME_IN_DAYS = 30;  -- expensive to rebuild, holds history (SCD2)

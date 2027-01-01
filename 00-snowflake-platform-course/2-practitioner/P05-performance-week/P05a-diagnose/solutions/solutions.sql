@@ -1,5 +1,9 @@
 /* P05a solutions: try first, then compare. */
 
+-- Same role as the lab: objects created here must be owned by FR_DATA_ENGINEER, never ACCOUNTADMIN.
+USE ROLE FR_DATA_ENGINEER;
+USE WAREHOUSE FC_PERF_WH;
+
 /* ===== Skip Test answers =====
    1. See YOUR TURN 1 below (INFORMATION_SCHEMA.QUERY_HISTORY_BY_WAREHOUSE, last 24 h, ORDER BY elapsed, LIMIT 10).
    2. QUERY_PARAMETERIZED_HASH (literals replaced by placeholders). QUERY_HASH changes with every literal.

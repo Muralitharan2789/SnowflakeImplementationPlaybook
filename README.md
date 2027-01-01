@@ -54,5 +54,10 @@ New to Snowflake? Work down this list and tick off each step.
 3. **Clean up when you stop.** Every project has a `99_cleanup` script. Schedules, search services and some serverless
    features cost money while you do nothing.
 4. **Never save secrets in this repository.** Private keys (`*.p8`, `*.pem`) are ignored by git as a safety net.
+5. **Check which role you are using.** Every script names its role at the top (`USE ROLE ...`). Objects belong to
+   the role that created them, so a database created as `ACCOUNTADMIN` cannot be used by `SYSADMIN` later
+   ("Insufficient privileges"). `ACCOUNTADMIN` appears only for account-level steps, and the script switches back.
+6. **Every name is fully qualified** (`DATABASE.SCHEMA.OBJECT`, stages as `@DATABASE.SCHEMA.STAGE`). You can run any
+   single statement without first running `USE DATABASE` or `USE SCHEMA`.
 
 Structure, conventions and planned lessons: [PLAYBOOK_PLAN.md](PLAYBOOK_PLAN.md).

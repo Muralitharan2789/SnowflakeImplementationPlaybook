@@ -1,5 +1,9 @@
 /* F03 solutions: try first, then compare. */
 
+-- Same role as the lab: objects created here must be owned by SYSADMIN, never ACCOUNTADMIN.
+USE ROLE SYSADMIN;
+USE WAREHOUSE FC_TRANSFORM_WH;
+
 -- ===== YOUR TURN 1 =====
 ALTER WAREHOUSE FC_TRANSFORM_WH SET WAREHOUSE_SIZE = 'MEDIUM';
 CREATE OR REPLACE TABLE FINCORE_RAW.CORE_BANKING.TRANSACTIONS AS

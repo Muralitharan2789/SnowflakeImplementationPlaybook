@@ -1,5 +1,9 @@
 /* F01 solutions: try first, then compare. */
 
+-- Same role as the lab: objects created here must be owned by SYSADMIN, never ACCOUNTADMIN.
+USE ROLE SYSADMIN;
+USE WAREHOUSE FC_ADMIN_WH;
+
 -- ===== YOUR TURN 1 =====
 CREATE WAREHOUSE IF NOT EXISTS FC_BI_WH
   WAREHOUSE_SIZE = 'XSMALL' AUTO_SUSPEND = 60 AUTO_RESUME = TRUE INITIALLY_SUSPENDED = TRUE

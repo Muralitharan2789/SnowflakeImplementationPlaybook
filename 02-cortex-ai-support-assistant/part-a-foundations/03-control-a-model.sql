@@ -36,7 +36,7 @@ Message: What colours does the Solo come in?
 Priority: P3
 Message: $$ || BODY || $$
 Priority:$$) AS PRIORITY
-FROM TICKETS
+FROM BREWNEST_DB.APP.TICKETS
 WHERE TICKET_ID IN ('T-02', 'T-08', 'T-12');
 -- Expected: T-08 (burning smell) is P1.
 
@@ -81,14 +81,14 @@ SELECT AI_COMPLETE(model => 'claude-haiku-4-5',
    STEP 5: GET JSON, NOT A PARAGRAPH
    Other programs need fixed fields. response_format makes the model fill in your shape.
    ------------------------------------------------------------------------------------- */
-CREATE OR REPLACE TEMPORARY TABLE TICKET_JSON AS
+CREATE OR REPLACE TEMPORARY TABLE BREWNEST_DB.APP.TICKET_JSON AS
 SELECT TICKET_ID,
        AI_COMPLETE(
          model           => 'claude-haiku-4-5',
          prompt          => 'Read this support message and fill in the fields. Use an empty string if something is not mentioned. Message: ' || BODY,
          response_format => TYPE OBJECT(topic STRING, product STRING, error_code STRING, is_angry BOOLEAN)
        )::VARIANT AS DATA
-FROM TICKETS
+FROM BREWNEST_DB.APP.TICKETS
 WHERE TICKET_ID IN ('T-01', 'T-02', 'T-10');
 
 SELECT TICKET_ID,
@@ -96,7 +96,7 @@ SELECT TICKET_ID,
        DATA:product::STRING    AS PRODUCT,
        DATA:error_code::STRING AS ERROR_CODE,
        DATA:is_angry::BOOLEAN  AS IS_ANGRY
-FROM TICKET_JSON;
+FROM BREWNEST_DB.APP.TICKET_JSON;
 -- Expected: T-01 has error_code E-27, and T-02 has is_angry TRUE.
 
 

@@ -13,8 +13,8 @@ USE SCHEMA BREWNEST_DB.RAG;
    For each question we write a phrase that a correct chunk must contain. We wrote these
    by reading the documents. Do not let the same model write both question and answer.
    ------------------------------------------------------------------------------------- */
-CREATE OR REPLACE TABLE SEARCH_TESTS (QUESTION VARCHAR, MUST_CONTAIN VARCHAR);
-INSERT INTO SEARCH_TESTS VALUES
+CREATE OR REPLACE TABLE BREWNEST_DB.RAG.SEARCH_TESTS (QUESTION VARCHAR, MUST_CONTAIN VARCHAR);
+INSERT INTO BREWNEST_DB.RAG.SEARCH_TESTS VALUES
   ('Water comes out of my machine very slowly',           'Low pump pressure'),
   ('E-14',                                                'water tank'),
   ('The display says the machine is too hot',             '30 minutes'),
@@ -27,8 +27,8 @@ INSERT INTO SEARCH_TESTS VALUES
   ('How long is the guarantee on the milk frother?',      '6 months');
 
 -- A test is only fair if the phrase exists somewhere. Expected: no rows.
-SELECT T.* FROM SEARCH_TESTS T
-WHERE NOT EXISTS (SELECT 1 FROM DOC_CHUNKS C WHERE CONTAINS(LOWER(C.CHUNK_TEXT), LOWER(T.MUST_CONTAIN)));
+SELECT T.* FROM BREWNEST_DB.RAG.SEARCH_TESTS T
+WHERE NOT EXISTS (SELECT 1 FROM BREWNEST_DB.RAG.DOC_CHUNKS C WHERE CONTAINS(LOWER(C.CHUNK_TEXT), LOWER(T.MUST_CONTAIN)));
 
 
 /* -------------------------------------------------------------------------------------
@@ -37,7 +37,7 @@ WHERE NOT EXISTS (SELECT 1 FROM DOC_CHUNKS C WHERE CONTAINS(LOWER(C.CHUNK_TEXT),
      precision@k  how many of the K results are correct?
      recall@k     how many of ALL correct chunks did we find?
    ------------------------------------------------------------------------------------- */
-CREATE OR REPLACE PROCEDURE SCORE_SEARCH(TOP_K NUMBER, USE_RERANKER BOOLEAN)
+CREATE OR REPLACE PROCEDURE BREWNEST_DB.RAG.SCORE_SEARCH(TOP_K NUMBER, USE_RERANKER BOOLEAN)
 RETURNS TABLE (TOP_K NUMBER, RERANKER BOOLEAN, HIT_RATE FLOAT, PRECISION_AT_K FLOAT, RECALL_AT_K FLOAT, AVG_MS FLOAT)
 LANGUAGE PYTHON
 RUNTIME_VERSION = '3.11'
@@ -71,10 +71,10 @@ def run(session, top_k, use_reranker):
     return session.create_dataframe([row], schema=["TOP_K", "RERANKER", "HIT_RATE", "PRECISION_AT_K", "RECALL_AT_K", "AVG_MS"])
 $$;
 
-CALL SCORE_SEARCH(1, TRUE);
-CALL SCORE_SEARCH(3, TRUE);
-CALL SCORE_SEARCH(3, FALSE);
-CALL SCORE_SEARCH(8, TRUE);
+CALL BREWNEST_DB.RAG.SCORE_SEARCH(1, TRUE);
+CALL BREWNEST_DB.RAG.SCORE_SEARCH(3, TRUE);
+CALL BREWNEST_DB.RAG.SCORE_SEARCH(3, FALSE);
+CALL BREWNEST_DB.RAG.SCORE_SEARCH(8, TRUE);
 -- Write the four results next to each other. When K grows, recall goes up and precision goes down.
 
 
@@ -82,9 +82,9 @@ CALL SCORE_SEARCH(8, TRUE);
    STEP 3: A BETTER CHAIN
    Four improvements over Lesson 9, marked A to D in the code.
    ------------------------------------------------------------------------------------- */
-DROP PROCEDURE IF EXISTS ASK_DOCS(VARCHAR);           -- remove the Lesson 9 version, so there is only one ASK_DOCS
+DROP PROCEDURE IF EXISTS BREWNEST_DB.RAG.ASK_DOCS(VARCHAR);           -- remove the Lesson 9 version, so there is only one ASK_DOCS
 
-CREATE OR REPLACE PROCEDURE ASK_DOCS(QUESTION VARCHAR, DOC_TYPE VARCHAR DEFAULT NULL)
+CREATE OR REPLACE PROCEDURE BREWNEST_DB.RAG.ASK_DOCS(QUESTION VARCHAR, DOC_TYPE VARCHAR DEFAULT NULL)
 RETURNS VARIANT
 LANGUAGE PYTHON
 RUNTIME_VERSION = '3.11'
@@ -133,9 +133,9 @@ def run(session, question, doc_type):
             "search_ms": round(1000 * (t1 - t0)), "model_ms": round(1000 * (t2 - t1))}
 $$;
 
-CALL ASK_DOCS('Which BrewNest machine is best for a family of five?');
+CALL BREWNEST_DB.RAG.ASK_DOCS('Which BrewNest machine is best for a family of five?');
 -- Expected now: "I cannot find this in our help documents."
-CALL ASK_DOCS('Can I return an opened grinder?', 'policy');
+CALL BREWNEST_DB.RAG.ASK_DOCS('Can I return an opened grinder?', 'policy');
 -- Expected: 30 days, 10% fee, [returns_policy.pdf]
 
 
@@ -145,7 +145,7 @@ CALL ASK_DOCS('Can I return an opened grinder?', 'policy');
      faithfulness  is every statement supported by the chunks?     (catches invention)
      relevancy     does the answer really answer the question?     (catches avoidance)
    ------------------------------------------------------------------------------------- */
-CREATE OR REPLACE TABLE ANSWER_TESTS (QUESTION VARCHAR, RESULT VARIANT);
+CREATE OR REPLACE TABLE BREWNEST_DB.RAG.ANSWER_TESTS (QUESTION VARCHAR, RESULT VARIANT);
 
 EXECUTE IMMEDIATE $$
 DECLARE
@@ -162,7 +162,7 @@ BEGIN
 END;
 $$;
 
-CREATE OR REPLACE TABLE ANSWER_SCORES AS
+CREATE OR REPLACE TABLE BREWNEST_DB.RAG.ANSWER_SCORES AS
 SELECT QUESTION, RESULT:answer::STRING AS ANSWER,
        (RESULT:search_ms + RESULT:model_ms)::NUMBER AS TOTAL_MS,
        AI_COMPLETE(
@@ -175,9 +175,9 @@ SELECT QUESTION, RESULT:answer::STRING AS ANSWER,
            || '\nANSWER: '    || RESULT:answer::STRING,
          response_format => TYPE OBJECT(faithfulness NUMBER, relevancy NUMBER, reason STRING)
        )::VARIANT AS SCORE
-FROM ANSWER_TESTS;
+FROM BREWNEST_DB.RAG.ANSWER_TESTS;
 
 SELECT QUESTION, ANSWER, SCORE:faithfulness::NUMBER AS FAITHFULNESS, SCORE:relevancy::NUMBER AS RELEVANCY,
        SCORE:reason::STRING AS REASON, TOTAL_MS
-FROM ANSWER_SCORES ORDER BY FAITHFULNESS, RELEVANCY;
+FROM BREWNEST_DB.RAG.ANSWER_SCORES ORDER BY FAITHFULNESS, RELEVANCY;
 -- Read the lowest scores yourself. A judge is a model too, and it can be wrong.

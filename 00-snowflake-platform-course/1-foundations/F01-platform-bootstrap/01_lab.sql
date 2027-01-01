@@ -38,7 +38,10 @@ CREATE WAREHOUSE IF NOT EXISTS FC_ADMIN_WH
 --   comment 'FinCore: BI and analyst queries'.
 --   (Multi-cluster needs Enterprise edition. You'll load-test it in F02.)
 
-
+CREATE WAREHOUSE IF NOT EXISTS FC_BI_WH
+  WAREHOUSE_SIZE = 'XSMALL' AUTO_SUSPEND = 60 AUTO_RESUME = TRUE INITIALLY_SUSPENDED = TRUE
+  MIN_CLUSTER_COUNT = 1 MAX_CLUSTER_COUNT = 3 SCALING_POLICY = 'STANDARD'
+  COMMENT = 'FinCore: BI and analyst queries';
 
 
 SHOW WAREHOUSES LIKE 'FC_%';
@@ -50,6 +53,17 @@ SHOW WAREHOUSES LIKE 'FC_%';
    NOTE: Database-per-layer makes access control simple (grant a role a whole layer) and lets you set
    different Time Travel retention per layer. You'll challenge this choice in A01.
    ===================================================================================================== */
+-- OWNERSHIP PRE-CHECK: IF NOT EXISTS silently skips objects that already exist. If an earlier attempt ran
+-- as ACCOUNTADMIN, SYSADMIN will not own them and later CREATE TABLE fails with "Insufficient privileges".
+-- Check the "owner" column: every FINCORE_* database must be SYSADMIN.
+SHOW DATABASES LIKE 'FINCORE%';
+-- If any says ACCOUNTADMIN, repair it once (repeat per database, and per schema inside it), then continue:
+--   USE ROLE ACCOUNTADMIN;
+--   GRANT OWNERSHIP ON DATABASE FINCORE_SRC TO ROLE SYSADMIN COPY CURRENT GRANTS;
+--   GRANT OWNERSHIP ON ALL SCHEMAS IN DATABASE FINCORE_SRC TO ROLE SYSADMIN COPY CURRENT GRANTS;
+--   GRANT OWNERSHIP ON ALL TABLES  IN DATABASE FINCORE_SRC TO ROLE SYSADMIN COPY CURRENT GRANTS;
+--   USE ROLE SYSADMIN;
+
 CREATE DATABASE IF NOT EXISTS FINCORE_SRC       COMMENT = 'Simulated FinCore source systems (lab only)';
 CREATE DATABASE IF NOT EXISTS FINCORE_RAW       COMMENT = 'Landing + raw: data as received';
 CREATE DATABASE IF NOT EXISTS FINCORE_CORE      COMMENT = 'Cleaned, conformed, modelled';
@@ -64,7 +78,10 @@ CREATE SCHEMA IF NOT EXISTS FINCORE_RAW.CARDS;
 
 -- YOUR TURN 2: create the remaining schemas from the acceptance criteria table in 00_PLAN.md
 --   (FINCORE_CORE: BANKING, CARDS; FINCORE_ANALYTICS: REPORTING; FINCORE_ADMIN: OPS).
-
+CREATE SCHEMA IF NOT EXISTS FINCORE_CORE.BANKING;
+CREATE SCHEMA IF NOT EXISTS FINCORE_CORE.CARDS;
+CREATE SCHEMA IF NOT EXISTS FINCORE_ANALYTICS.REPORTING;
+CREATE SCHEMA IF NOT EXISTS FINCORE_ADMIN.OPS;
 
 
 
@@ -97,6 +114,8 @@ CREATE RESOURCE MONITOR IF NOT EXISTS FC_MONTHLY_RM
 ALTER WAREHOUSE FC_LOAD_WH      SET RESOURCE_MONITOR = FC_MONTHLY_RM;
 ALTER WAREHOUSE FC_TRANSFORM_WH SET RESOURCE_MONITOR = FC_MONTHLY_RM;
 -- YOUR TURN 3: attach the monitor to the other two warehouses.
+ALTER WAREHOUSE FC_BI_WH    SET RESOURCE_MONITOR = FC_MONTHLY_RM;
+ALTER WAREHOUSE FC_ADMIN_WH SET RESOURCE_MONITOR = FC_MONTHLY_RM;
 
 
 
@@ -130,20 +149,32 @@ ORDER BY BYTES DESC;
 USE ROLE ACCOUNTADMIN;
 
 -- Credits per warehouse, last 7 days (the FC_ warehouses may not show yet: there's a delay)
+SELECT * FROM SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY LIMIT 100;
+
 SELECT WAREHOUSE_NAME, ROUND(SUM(CREDITS_USED), 3) AS CREDITS
 FROM SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY
 WHERE START_TIME >= DATEADD(day, -7, CURRENT_TIMESTAMP())
 GROUP BY 1 ORDER BY 2 DESC;
 
+
+
 -- YOUR TURN 4: list every table dropped in the account in the last 7 days
 --   (database, schema, table, when dropped). Hint: ACCOUNT_USAGE.TABLES has a DELETED column.
-
+SELECT TABLE_CATALOG, TABLE_SCHEMA, TABLE_NAME, DELETED
+FROM SNOWFLAKE.ACCOUNT_USAGE.TABLES
+WHERE DELETED >= DATEADD(day, -7, CURRENT_TIMESTAMP())
+ORDER BY DELETED DESC;
 
 
 -- YOUR TURN 5: how long ago did each FC_ warehouse last run a query?
 --   Use INFORMATION_SCHEMA.QUERY_HISTORY() (a table function, real-time, last 7 days).
 --   Expect FC_SEED_WH to appear even though it's been dropped. Why can you still see it?
-
+SELECT WAREHOUSE_NAME,
+       MAX(END_TIME)                                                   AS LAST_QUERY_AT,
+       DATEDIFF(minute, MAX(END_TIME), CURRENT_TIMESTAMP())            AS MINUTES_AGO
+FROM TABLE(FINCORE_ADMIN.INFORMATION_SCHEMA.QUERY_HISTORY(RESULT_LIMIT => 10000))
+WHERE WAREHOUSE_NAME LIKE 'FC_%'
+GROUP BY 1 ORDER BY 2 DESC;
 
 
 USE ROLE SYSADMIN;

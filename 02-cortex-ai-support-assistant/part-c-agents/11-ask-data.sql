@@ -13,9 +13,9 @@ USE SCHEMA BREWNEST_DB.APP;
    STEP 1: PREPARE ONE CLEAR NUMBER
    ORDER_VALUE is quantity x price. We calculate it once, here, so nobody has to guess.
    ------------------------------------------------------------------------------------- */
-CREATE OR REPLACE VIEW ORDERS_PRICED AS
+CREATE OR REPLACE VIEW BREWNEST_DB.APP.ORDERS_PRICED AS
 SELECT O.*, O.QUANTITY * P.PRICE AS ORDER_VALUE
-FROM ORDERS O JOIN PRODUCTS P USING (PRODUCT_ID);
+FROM BREWNEST_DB.APP.ORDERS O JOIN BREWNEST_DB.APP.PRODUCTS P USING (PRODUCT_ID);
 
 
 /* -------------------------------------------------------------------------------------
@@ -27,7 +27,7 @@ FROM ORDERS O JOIN PRODUCTS P USING (PRODUCT_ID);
      METRICS        calculations over many rows, with ONE agreed definition
    The order of these parts is fixed.
    ------------------------------------------------------------------------------------- */
-CREATE OR REPLACE SEMANTIC VIEW SHOP_ANALYTICS
+CREATE OR REPLACE SEMANTIC VIEW BREWNEST_DB.APP.SHOP_ANALYTICS
 
   TABLES (
     orders AS BREWNEST_DB.APP.ORDERS_PRICED PRIMARY KEY (ORDER_ID)
@@ -81,12 +81,12 @@ CREATE OR REPLACE SEMANTIC VIEW SHOP_ANALYTICS
    No JOIN and no formula: the semantic view knows both.
    ------------------------------------------------------------------------------------- */
 SELECT * FROM SEMANTIC_VIEW(
-  SHOP_ANALYTICS
+  BREWNEST_DB.APP.SHOP_ANALYTICS
   DIMENSIONS products.product
   METRICS orders.revenue, orders.order_count
 ) ORDER BY REVENUE DESC;
 
-SELECT * FROM SEMANTIC_VIEW(SHOP_ANALYTICS METRICS orders.order_count, orders.return_rate);
+SELECT * FROM SEMANTIC_VIEW(BREWNEST_DB.APP.SHOP_ANALYTICS METRICS orders.order_count, orders.return_rate);
 -- Expected: 14 orders, and a return rate of about 0.143 (2 of 14).
 
 
@@ -100,7 +100,7 @@ SELECT * FROM SEMANTIC_VIEW(SHOP_ANALYTICS METRICS orders.order_count, orders.re
    Open the SQL under each answer. Then check answer 2 with your own SQL:
    ------------------------------------------------------------------------------------- */
 SELECT P.PRODUCT_NAME, SUM(O.ORDER_VALUE) AS REVENUE
-FROM ORDERS_PRICED O JOIN PRODUCTS P USING (PRODUCT_ID)
+FROM BREWNEST_DB.APP.ORDERS_PRICED O JOIN BREWNEST_DB.APP.PRODUCTS P USING (PRODUCT_ID)
 WHERE O.STATUS <> 'RETURNED'
 GROUP BY 1 ORDER BY 2 DESC;
 -- Expected: Barista Pro first, with 1198.00

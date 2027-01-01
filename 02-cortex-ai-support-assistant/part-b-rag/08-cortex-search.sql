@@ -17,7 +17,7 @@ USE SCHEMA BREWNEST_DB.RAG;
      TARGET_LAG    how old the index may be. Shorter means fresher, and more expensive
    Snowflake creates the embeddings for us. This statement can take a few minutes.
    ------------------------------------------------------------------------------------- */
-CREATE OR REPLACE CORTEX SEARCH SERVICE HELP_SEARCH
+CREATE OR REPLACE CORTEX SEARCH SERVICE BREWNEST_DB.RAG.HELP_SEARCH
   ON CHUNK_TEXT
   PRIMARY KEY (CHUNK_ID)
   ATTRIBUTES DOC_TYPE, SOURCE_FILE
@@ -26,9 +26,9 @@ CREATE OR REPLACE CORTEX SEARCH SERVICE HELP_SEARCH
   EMBEDDING_MODEL = 'snowflake-arctic-embed-l-v2.0'
 AS
   SELECT CHUNK_ID, CHUNK_TEXT, TITLE, DOC_TYPE, SOURCE_FILE
-  FROM DOC_CHUNKS;
+  FROM BREWNEST_DB.RAG.DOC_CHUNKS;
 
-GRANT USAGE ON CORTEX SEARCH SERVICE HELP_SEARCH TO ROLE BREWNEST_SUPPORT;
+GRANT USAGE ON CORTEX SEARCH SERVICE BREWNEST_DB.RAG.HELP_SEARCH TO ROLE BREWNEST_SUPPORT;
 
 
 /* -------------------------------------------------------------------------------------
@@ -87,11 +87,11 @@ FROM TABLE(FLATTEN(PARSE_JSON(SNOWFLAKE.CORTEX.SEARCH_PREVIEW(
 /* -------------------------------------------------------------------------------------
    STEP 5: CHANGE A DOCUMENT AND REFRESH
    ------------------------------------------------------------------------------------- */
-INSERT INTO DOC_CHUNKS VALUES
+INSERT INTO BREWNEST_DB.RAG.DOC_CHUNKS VALUES
   ('faq#oat-milk', 'faq.txt', 'help', 'Oat milk', 0,
    'Oat milk\nThe Milk Frother works with oat milk. Choose a "barista" oat milk for better foam.');
 
-ALTER CORTEX SEARCH SERVICE HELP_SEARCH REFRESH;      -- do not wait for the daily update
+ALTER CORTEX SEARCH SERVICE BREWNEST_DB.RAG.HELP_SEARCH REFRESH;      -- do not wait for the daily update
 
 SELECT R.VALUE:TITLE::STRING AS TITLE, R.VALUE:CHUNK_TEXT::STRING AS CHUNK_TEXT
 FROM TABLE(FLATTEN(PARSE_JSON(SNOWFLAKE.CORTEX.SEARCH_PREVIEW(
@@ -104,7 +104,7 @@ FROM TABLE(FLATTEN(PARSE_JSON(SNOWFLAKE.CORTEX.SEARCH_PREVIEW(
 /* -------------------------------------------------------------------------------------
    STEP 6: LOOK INSIDE, AND STOP PAYING
    ------------------------------------------------------------------------------------- */
-SHOW CORTEX SEARCH SERVICES IN SCHEMA RAG;            -- status, number of rows, last refresh
+SHOW CORTEX SEARCH SERVICES IN SCHEMA BREWNEST_DB.RAG;            -- status, number of rows, last refresh
 
 SELECT * FROM TABLE(CORTEX_SEARCH_DATA_SCAN(SERVICE_NAME => 'BREWNEST_DB.RAG.HELP_SEARCH')) LIMIT 5;
 

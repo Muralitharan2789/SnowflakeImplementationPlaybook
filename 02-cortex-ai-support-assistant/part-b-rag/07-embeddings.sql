@@ -31,10 +31,10 @@ ORDER BY SIMILARITY DESC;
    STEP 3: EMBED EVERY CHUNK
    The chunks and the question MUST use the same embedding model.
    ------------------------------------------------------------------------------------- */
-CREATE OR REPLACE TABLE CHUNK_VECTORS AS
+CREATE OR REPLACE TABLE BREWNEST_DB.RAG.CHUNK_VECTORS AS
 SELECT CHUNK_ID, SOURCE_FILE, DOC_TYPE, TITLE, CHUNK_TEXT,
        AI_EMBED('snowflake-arctic-embed-l-v2.0', CHUNK_TEXT)::VECTOR(FLOAT, 1024) AS EMBEDDING
-FROM DOC_CHUNKS;
+FROM BREWNEST_DB.RAG.DOC_CHUNKS;
 
 
 /* -------------------------------------------------------------------------------------
@@ -49,7 +49,7 @@ SELECT C.TITLE, C.SOURCE_FILE,
        ROUND(VECTOR_COSINE_SIMILARITY(C.EMBEDDING, Q.QV), 3) AS COSINE_SIMILARITY,   -- higher is closer
        ROUND(VECTOR_L2_DISTANCE(C.EMBEDDING, Q.QV), 3)       AS L2_DISTANCE,         -- lower is closer
        ROUND(VECTOR_L1_DISTANCE(C.EMBEDDING, Q.QV), 3)       AS L1_DISTANCE          -- lower is closer
-FROM CHUNK_VECTORS C CROSS JOIN QUESTION Q
+FROM BREWNEST_DB.RAG.CHUNK_VECTORS C CROSS JOIN QUESTION Q
 ORDER BY COSINE_SIMILARITY DESC
 LIMIT 5;
 -- Expected: the E-27 chunk (low pump pressure) is near the top, although we never wrote "pressure".
@@ -64,7 +64,7 @@ WITH QUESTION AS (
 )
 SELECT C.TITLE, ROUND(VECTOR_COSINE_SIMILARITY(C.EMBEDDING, Q.QV), 3) AS COSINE_SIMILARITY,
        CONTAINS(C.CHUNK_TEXT, 'E-31') AS HAS_THE_EXACT_CODE
-FROM CHUNK_VECTORS C CROSS JOIN QUESTION Q
+FROM BREWNEST_DB.RAG.CHUNK_VECTORS C CROSS JOIN QUESTION Q
 ORDER BY COSINE_SIMILARITY DESC
 LIMIT 5;
 -- A keyword search is certain here. Lesson 8 uses both kinds together ("hybrid search").

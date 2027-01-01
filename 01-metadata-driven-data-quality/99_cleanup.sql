@@ -47,6 +47,8 @@
      "Detach step skipped: ..."                               database or framework not there
    An "Errors:" list here (for example on an ACCEPTED_VALUES rule) is fine: step 3 still removes it.
    ------------------------------------------------------------------------------------- */
+USE ROLE SYSADMIN;   -- the owner of DMF_DEMO_DB (see ACT 0 of 01_setup_and_run.sql)
+
 EXECUTE IMMEDIATE $$
 DECLARE
   result STRING;
